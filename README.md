@@ -53,8 +53,8 @@ pip install -e . --group development
 pytest
 ```
 
-After a change to a `*.pyi` stub or a compiled class, or to update typeshed, regenerate the call signatures with Python 3.14 or later, which astToolkit
-requires.
+After a change to a `*.pyi` stub or a compiled class, or to update typeshed, regenerate the call signatures. The
+generator uses astToolkit, which requires Python 3.14 or later.
 
 ```bash
 python factory/signatureStubs.py
