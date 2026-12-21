@@ -41,7 +41,7 @@ and adds the tools for building and development.
 | `src/humpyToolz/curried/` | Curried bindings and the curried `operator` module |
 | `src/humpyToolz/_beDRY.py` | Membership and ordering predicates, sequence filtering, and mapping utilities |
 | `src/humpyToolz/_signatures.py` | The signature checks that `curry` and `memoize` use |
-| `src/humpyToolz/_signatureStubs/` | Generated call signatures for the callables whose signatures `inspect` cannot read |
+| `src/humpyToolz/_signatureStubs/` | Generated call signatures of `builtins`, `functools`, `itertools`, and the package's compiled classes |
 | `factory/signatureStubs.py` | Writes `_signatureStubs` from typeshed and the package's `*.pyi` stubs |
 | `tests/` | Checkout and installed-wheel tests |
 
@@ -53,10 +53,11 @@ pip install -e . --group development
 pytest
 ```
 
-After a change to a `*.pyi` stub, or to update typeshed, regenerate the call signatures.
+After a change to a `*.pyi` stub or a compiled class, or to update typeshed, regenerate the call signatures with Python 3.14 or later, which astToolkit
+requires.
 
 ```bash
-python -m factory.signatureStubs
+python factory/signatureStubs.py
 ```
 
 Pull requests run pytest on Ubuntu for each supported Python version. The Dependency Tests workflow

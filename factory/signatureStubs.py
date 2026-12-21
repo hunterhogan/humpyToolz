@@ -1,155 +1,126 @@
 from __future__ import annotations
 
+from astToolkit import Be, dump, Grab, Make, NodeChanger, NodeTourist, Then
+from astToolkit.filesystem import parsePathFilename2astModule, write_astModule
 from hunterMakesPy import PackageSettings, raiseIfNone
-from hunterMakesPy.kitFilesystem import writePython
-from itertools import chain, groupby, repeat
-from more_itertools import unique_justseen
-from operator import attrgetter
+from humpyToolz import complement
+from importlib import import_module
+from itertools import chain, compress, groupby, repeat
+from more_itertools import unique_everseen
+from operator import attrgetter, not_
 from typeshed_client import finder
-from typing import override, TYPE_CHECKING
-import ast
+from typing import TYPE_CHECKING
+import astToolkit
 
 if TYPE_CHECKING:
-	from collections.abc import Iterable, Iterator
+	from collections.abc import Callable, Iterable, Iterator
 	from pathlib import Path
+	import ast
 
 boxOfModulesTypeshed: tuple[str, ...] = ('builtins', 'functools', 'itertools')
 identifierPackageStubs: str = '_signatureStubs'
 packageSettings: PackageSettings = PackageSettings(identifierPackageFALLBACK='humpyToolz')
 
+astAttributeOverload: ast.Attribute = Make.Attribute(Make.Name('typing'), 'overload')
+astConstantEllipsis: ast.Constant = Make.Constant(...)
+
+class IfThis(astToolkit.IfThis):
+
+	@staticmethod
+	def isOverload(node: ast.AST) -> bool:
+		return IfThis.isAnyOf(IfThis.isNameIdentifier('overload'), IfThis.isAttributeNamespaceIdentifier('typing', 'overload'))(node)
+
+	@staticmethod
+	def isOverloaded(decorator_list: list[ast.expr]) -> bool:
+		return any(map(IfThis.isOverload, decorator_list))
+
+	@staticmethod
+	def isStatementWithoutSignature(node: ast.AST) -> bool:
+		return Be.stmt(node) and not IfThis.isAnyOf(Be.FunctionDef, Be.AsyncFunctionDef, Be.ClassDef, Be.If)(node)
+
+	@staticmethod
+	def isIfWithoutSignature(node: ast.AST) -> bool:
+		return Be.If(node) and IfThis.matchesNoDescendant(IfThis.isAnyOf(Be.FunctionDef, Be.AsyncFunctionDef, Be.ClassDef))(node)
+
 def getNameOverloaded(ast_stmt: ast.stmt) -> str | None:
-	if isinstance(ast_stmt, ast.FunctionDef) and any(map(isOverload, ast_stmt.decorator_list)):
+	if Be.FunctionDef(ast_stmt) and IfThis.isOverloaded(ast_stmt.decorator_list):
 		return ast_stmt.name
 	return None
 
-def isOverload(ast_expr: ast.expr) -> bool:
-	return ast.unparse(ast_expr) in {'overload', 'typing.overload'}
-
-def makeDefaultKeyword(ast_expr: ast.expr | None) -> ast.expr | None:
-	if ast_expr is None:
-		return None
-	return ast.Constant(...)
-
-def makeImplementation(groupOverloads: tuple[str | None, Iterator[ast.stmt]]) -> list[ast.stmt]:
-	nameOverloaded, statements = groupOverloads
+def addImplementation(groupOverloads: tuple[str | None, Iterator[ast.stmt]]) -> list[ast.stmt]:
+	nameOverloaded, boxOf_stmt = groupOverloads
 	if nameOverloaded is None:
-		return list(statements)
-	return [*statements, ast.FunctionDef(name=nameOverloaded
-		, args=ast.arguments(posonlyargs=[], args=[], vararg=ast.arg('args'), kwonlyargs=[], kw_defaults=[], kwarg=ast.arg('kwargs'), defaults=[])
-		, body=[ast.Expr(ast.Constant(...))], decorator_list=[], returns=None, type_params=[])]
+		return list(boxOf_stmt)
+	return [*unique_everseen(boxOf_stmt, key=dump)
+		, Make.FunctionDef(nameOverloaded, Make.arguments(vararg=Make.arg('args'), kwarg=Make.arg('kwargs')), [Make.Expr(astConstantEllipsis)])]
 
-def addImplementations(statements: Iterable[ast.stmt]) -> list[ast.stmt]:
-	return list(chain.from_iterable(map(makeImplementation, groupby(unique_justseen(statements, key=ast.dump), key=getNameOverloaded))))
+def addImplementations(boxOf_stmt: Iterable[ast.stmt]) -> list[ast.stmt]:
+	return list(chain.from_iterable(map(addImplementation, groupby(boxOf_stmt, key=getNameOverloaded))))
 
-class SignatureStub(ast.NodeTransformer):
+def makeFunctionDefSynchronous(astAsyncFunctionDef: ast.AsyncFunctionDef) -> ast.FunctionDef:
+	return Make.FunctionDef(astAsyncFunctionDef.name, astAsyncFunctionDef.args, decorator_list=astAsyncFunctionDef.decorator_list)
 
-	@override
-	def visit(self, node: ast.AST) -> ast.AST | list[ast.stmt] | None:
-		if isinstance(node, ast.stmt) and not isinstance(node, (ast.AsyncFunctionDef, ast.ClassDef, ast.FunctionDef, ast.If)):
-			return None
-		return super().visit(node)
+def makeConstructorStub(astClassDef: ast.ClassDef) -> list[ast.stmt]:
+	NodeChanger(Be.ClassDef.nameIs(complement(IfThis.isIdentifier(astClassDef.name))), Then.removeIt).visit(astClassDef)
+	identifierConstructor: str = '__new__'
+	if NodeTourist(IfThis.isFunctionDefIdentifier('__init__'), Then.extractIt).captureLastMatch(astClassDef) is not None:
+		identifierConstructor = '__init__'
+	NodeChanger(Be.FunctionDef.nameIs(complement(IfThis.isIdentifier(identifierConstructor))), Then.removeIt).visit(astClassDef)
+	NodeChanger(Be.FunctionDef, Grab.nameAttribute(Then.replaceWith(astClassDef.name))).visit(astClassDef)
+	NodeChanger(Be.arguments.posonlyargsIs(not_), Grab.argsAttribute(Grab.index(0, Then.removeIt))).visit(astClassDef)
+	NodeChanger(Be.arguments.posonlyargsIs(bool), Grab.posonlyargsAttribute(Grab.index(0, Then.removeIt))).visit(astClassDef)
+	return astClassDef.body
 
-	@override
-	def visit_Module(self, node: ast.Module) -> ast.Module:
-		self.generic_visit(node)
-		node.body = [ast.Import([ast.alias('sys')]), ast.Import([ast.alias('typing')]), *addImplementations(node.body)]
-		return node
+def makeSignatureStubs(astModule: ast.Module, isIdentifierKept: Callable[[str], bool]) -> ast.Module:
+	NodeChanger(Be.ClassDef, makeConstructorStub).visit(astModule)
+	NodeChanger(Be.AsyncFunctionDef, makeFunctionDefSynchronous).visit(astModule)
+	NodeChanger(Be.FunctionDef.nameIs(complement(isIdentifierKept)), Then.removeIt).visit(astModule)
+	NodeChanger(IfThis.isAnyOf(IfThis.isStatementWithoutSignature, IfThis.isIfWithoutSignature), Then.removeIt).visit(astModule)
 
-	@override
-	def visit_If(self, node: ast.If) -> ast.If | None:
-		self.generic_visit(node)
-		node.body = addImplementations(node.body)
-		node.orelse = addImplementations(node.orelse)
-		if not node.body and not node.orelse:
-			return None
-		node.body = node.body or [ast.Pass()]
-		return node
+	NodeChanger(Be.arg, Grab.annotationAttribute(Then.replaceWith(None))).visit(astModule)
+	NodeChanger(Be.arguments, NodeChanger(Be.expr, Then.replaceWith(astConstantEllipsis)).visit).visit(astModule)
+	NodeChanger(Be.FunctionDef, Grab.andDoAllOf([
+		Grab.bodyAttribute(Then.replaceWith([Make.Expr(astConstantEllipsis)]))
+		, Grab.returnsAttribute(Then.replaceWith(None))
+		, Grab.type_paramsAttribute(Then.replaceWith([]))
+	])).visit(astModule)
+	NodeChanger(Be.FunctionDef.decorator_listIs(IfThis.isOverloaded), Grab.decorator_listAttribute(Then.replaceWith([astAttributeOverload]))).visit(astModule)
+	NodeChanger(Be.FunctionDef.decorator_listIs(complement(IfThis.isOverloaded)), Grab.decorator_listAttribute(Then.replaceWith([]))).visit(astModule)
 
-	@override
-	def visit_FunctionDef(self, node: ast.FunctionDef) -> ast.FunctionDef | None:
-		self.generic_visit(node.args)
-		node.args.defaults = list(repeat(ast.Constant(...), len(node.args.defaults)))
-		node.args.kw_defaults = list(map(makeDefaultKeyword, node.args.kw_defaults))
-		node.body = [ast.Expr(ast.Constant(...))]
-		if any(map(isOverload, node.decorator_list)):
-			node.decorator_list = [ast.Attribute(ast.Name('typing'), 'overload')]
-		else:
-			node.decorator_list = []
-		node.returns = None
-		node.type_params = []
-		return node
+	NodeTourist(IfThis.isAnyOf(Be.Module, Be.If), Grab.bodyAttribute(addImplementations)).visit(astModule)
+	NodeTourist(Be.If, Grab.orelseAttribute(addImplementations)).visit(astModule)
+	NodeTourist(Be.If.bodyIs(not_), Grab.bodyAttribute(Then.replaceWith([Make.Pass()]))).visit(astModule)
+	NodeChanger(Be.Module, Grab.bodyAttribute([Make.Import('sys'), Make.Import('typing')].__add__)).visit(astModule)
+	return astModule
 
-	@override
-	def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> ast.FunctionDef | None:
-		return self.visit_FunctionDef(ast.FunctionDef(name=node.name, args=node.args, body=node.body, decorator_list=node.decorator_list
-			, returns=node.returns, type_params=node.type_params))
-
-	@staticmethod
-	@override
-	def visit_arg(node: ast.arg) -> ast.arg:
-		node.annotation = None
-		return node
-
-	@staticmethod
-	@override
-	def visit_ClassDef(node: ast.ClassDef) -> list[ast.stmt] | None:
-		nameConstructor: str = '__new__'
-		if any(map(ConstructorStub.isInitializer, ast.walk(node))):
-			nameConstructor = '__init__'
-		astModuleClass: ast.Module = ast.Module(node.body, [])
-		ConstructorStub(node.name, nameConstructor).generic_visit(astModuleClass)
-		return astModuleClass.body
-
-class ConstructorStub(SignatureStub):
-
-	def __init__(self, nameClass: str, nameConstructor: str) -> None:
-		self.nameClass: str = nameClass
-		self.nameConstructor: str = nameConstructor
-
-	@staticmethod
-	def isInitializer(node: ast.AST) -> bool:
-		return isinstance(node, ast.FunctionDef) and node.name == '__init__'
-
-	@override
-	def visit_FunctionDef(self, node: ast.FunctionDef) -> ast.FunctionDef | None:
-		if node.name != self.nameConstructor:
-			return None
-		super().visit_FunctionDef(node)
-		node.name = self.nameClass
-		if node.args.posonlyargs:
-			node.args.posonlyargs = node.args.posonlyargs[1:]
-		else:
-			node.args.args = node.args.args[1:]
-		return node
-
-	@staticmethod
-	@override
-	def visit_ClassDef(node: ast.ClassDef) -> None:
-		return None
+def getIdentifiersClass(identifierModule: str) -> frozenset[str]:
+	module: object = import_module(identifierModule)
+	boxOfIdentifiers: list[str] = dir(module)
+	return frozenset(compress(boxOfIdentifiers, map(isinstance, map(getattr, repeat(module), boxOfIdentifiers), repeat(type))))
 
 def getPathFilenameTypeshed(identifierModule: str) -> Path:
 	return raiseIfNone(finder.get_stub_file(identifierModule))
 
-def writeSignatureStub(identifierModule: str, pathFilenameStub: Path) -> str:
+def writeSignatureStub(identifierModule: str, pathFilenameStub: Path, isIdentifierKept: Callable[[str], bool]) -> str:
 	identifierStub: str = identifierModule.rpartition('.')[2]
-	writePython(ast.unparse(ast.fix_missing_locations(SignatureStub().visit_Module(ast.parse(pathFilenameStub.read_text(encoding='utf-8')))))
+	write_astModule(makeSignatureStubs(parsePathFilename2astModule(pathFilenameStub), isIdentifierKept)
 		, packageSettings.pathPackage / identifierPackageStubs / f'{identifierStub}.py')
 	return identifierStub
 
 def writeSignatureStubs() -> None:
 	#=SIN= `sorted`: `Path.glob` yields in filesystem order, and the written modules must not change with the filesystem.
 	boxOfPathFilenameStubsPackage: list[Path] = sorted(packageSettings.pathPackage.glob('*.pyi'))
-	boxOfModules: list[str] = [*boxOfModulesTypeshed
-		, *map(f'{packageSettings.identifierPackage}.{{}}'.format, map(attrgetter('stem'), boxOfPathFilenameStubsPackage))]
+	boxOfModulesPackage: list[str] = list(map(f'{packageSettings.identifierPackage}.{{}}'.format, map(attrgetter('stem'), boxOfPathFilenameStubsPackage)))
+	boxOfModules: list[str] = [*boxOfModulesTypeshed, *boxOfModulesPackage]
 	boxOfIdentifierStubs: list[str] = list(map(writeSignatureStub, boxOfModules
-		, [*map(getPathFilenameTypeshed, boxOfModulesTypeshed), *boxOfPathFilenameStubsPackage]))
-	writePython(ast.unparse(ast.fix_missing_locations(ast.Module([
-		ast.ImportFrom('types', [ast.alias('ModuleType')], 0)
-		, ast.ImportFrom(f'{packageSettings.identifierPackage}.{identifierPackageStubs}', list(map(ast.alias, boxOfIdentifierStubs)), 0)
-		, ast.AnnAssign(ast.Name('lookupSignatureStubs', ast.Store()), ast.Subscript(ast.Name('dict'), ast.Tuple([ast.Name('str'), ast.Name('ModuleType')]))
-			, ast.Dict(list(map(ast.Constant, boxOfModules)), list(map(ast.Name, boxOfIdentifierStubs))), simple=1)
-	], [])))
-		, packageSettings.pathPackage / identifierPackageStubs / '__init__.py', keepImportsUnused=True)
+		, [*map(getPathFilenameTypeshed, boxOfModulesTypeshed), *boxOfPathFilenameStubsPackage]
+		, [*repeat(str.isidentifier, len(boxOfModulesTypeshed)), *map(attrgetter('__contains__'), map(getIdentifiersClass, boxOfModulesPackage))]))
+	write_astModule(Make.Module([
+		Make.ImportFrom('types', [Make.alias('ModuleType')])
+		, Make.ImportFrom(f'{packageSettings.identifierPackage}.{identifierPackageStubs}', list(map(Make.alias, boxOfIdentifierStubs)))
+		, Make.AnnAssign(Make.Name('lookupSignatureStubs', Make.Store()), Make.Subscript(Make.Name('dict'), Make.Tuple([Make.Name('str'), Make.Name('ModuleType')]))
+			, Make.Dict(list(map(Make.Constant, boxOfModules)), list(map(Make.Name, boxOfIdentifierStubs))))
+	]), packageSettings.pathPackage / identifierPackageStubs / '__init__.py', keepImportsUnused=True)
 
 if __name__ == '__main__':
 	writeSignatureStubs()
