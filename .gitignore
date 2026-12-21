@@ -9,3 +9,4 @@ __pycache__/
 # === OK_EDIT: path-sync hunterhogan ===
 
 *.c
+*.so
