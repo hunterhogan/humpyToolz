@@ -20,8 +20,15 @@ Read [README.md](README.md) first. It covers the package, tests, CI, and release
 
 ## Runtime contracts
 
-- `src/humpyToolz/_signatures.py` supplies fallback signature metadata for builtins and compiled functions, which
-  `curry` and `memoize` use.
+- `src/humpyToolz/_signatures.py` answers the signature questions of `curry` and `memoize`. It reads the signatures of
+  the callables of `builtins`, `functools`, and `itertools`, and of the package's compiled classes, such as
+  `accumulate`, from `src/humpyToolz/_signatureStubs`, and asks `inspect.signature` about every other callable.
+  Cython embeds no signature in a compiled class, so the package's compiled functions need no stub.
+- `factory/signatureStubs.py` generates `_signatureStubs` with astToolkit from typeshed and the package's `*.pyi`
+  stubs. Do not edit the generated modules. Regenerate them with Python 3.14 or later after a change to a stub or to a
+  compiled class: `python factory/signatureStubs.py`.
+- `curry` computes `_has_unknown_args` once, the first time a call raises `TypeError`, because a callable with several
+  signatures has no single `_sigspec` to remember.
 - `src/humpyToolz/__init__.py` wraps `flip` and `memoize` in `curry` and re-exports them, but keeps static imports
   under `TYPE_CHECKING`. Keep `comp is compose`.
 - `curried/_curryFactory.py` owns the curried bindings. `curried/operator.py` curries every function of the

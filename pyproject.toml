@@ -34,9 +34,11 @@ Repository = "https://github.com/hunterhogan/humpyToolz.git"
 
 [dependency-groups]
 development = [
+  "astToolkit>=0.17.1; python_version >= '3.14'",
   "cython>=3.0.6",
   "pytest-cov>=7.0.0",
   "setuptools>=77.0.1",
+  "typeshed_client>=2.15.0",
   { include-group = "testing" },
 ]
 testing = ["hunterMakesPy>=0.12.0", "hypothesis>=6.87.1", "pytest>=9.0", "pytest-xdist>=3.3.1"]
@@ -91,6 +93,7 @@ preset = "strict"
 python-platform = "all"
 site-packages-path = ["typings/"]  # https://github.com/pyrefly-org/pyrefly/issues/5939
 # === OK_EDIT: path-sync hunterhogan ===
+project-excludes = ["src/humpyToolz/_signatureStubs"]
 search-path = ["src", "."]
 
 # === DO_NOT_EDIT: path-sync hunterhogan ===
@@ -113,6 +116,7 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 140
 # === OK_EDIT: path-sync hunterhogan ===
+extend-exclude = ["src/humpyToolz/_signatureStubs"]
 
 # === DO_NOT_EDIT: path-sync hunterhogan ===
 [tool.ruff.lint]
@@ -296,6 +300,9 @@ return-type-inference = "always"
 extra-paths = ["./typings"]
 python-platform = "all"
 # === OK_EDIT: path-sync hunterhogan ===
+
+[tool.ty.src]
+exclude = ["src/humpyToolz/_signatureStubs"]
 
 # === DO_NOT_EDIT: path-sync hunterhogan ===
 [tool.ty.rules]

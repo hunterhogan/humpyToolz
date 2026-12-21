@@ -40,6 +40,9 @@ and adds the tools for building and development.
 | `src/humpyToolz/*.pyi` | Type stubs for the compiled modules |
 | `src/humpyToolz/curried/` | Curried bindings and the curried `operator` module |
 | `src/humpyToolz/_beDRY.py` | Membership and ordering predicates, sequence filtering, and mapping utilities |
+| `src/humpyToolz/_signatures.py` | The signature checks that `curry` and `memoize` use |
+| `src/humpyToolz/_signatureStubs/` | Generated call signatures of `builtins`, `functools`, `itertools`, and the package's compiled classes |
+| `factory/signatureStubs.py` | Writes `_signatureStubs` from typeshed and the package's `*.pyi` stubs |
 | `tests/` | Checkout and installed-wheel tests |
 
 After a Cython source change, rebuild the extensions and regenerate the tracked C files.
@@ -48,6 +51,13 @@ After a Cython source change, rebuild the extensions and regenerate the tracked 
 python -c "from Cython.Build import cythonize; cythonize('src/humpyToolz/*.pyx', force=True)"
 pip install -e . --group development
 pytest
+```
+
+After a change to a `*.pyi` stub or a compiled class, or to update typeshed, regenerate the call signatures. The
+generator uses astToolkit, which requires Python 3.14 or later.
+
+```bash
+python factory/signatureStubs.py
 ```
 
 Pull requests run pytest on Ubuntu for each supported Python version. The Dependency Tests workflow

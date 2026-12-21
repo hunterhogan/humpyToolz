@@ -321,7 +321,7 @@ cdef class curry:
 		#if self.keywords:
 		#    kwargs = dict(self.keywords, **kwargs)
 
-		if self._sigspec is None:
+		if self._has_unknown_args is None:
 			sigspec = self._sigspec = _signature_or_spec(func)
 			self._has_unknown_args = _has_varargs(func, sigspec) is not False
 		else:

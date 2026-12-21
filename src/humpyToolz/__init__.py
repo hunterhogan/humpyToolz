@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from . import _signatures, functoolz
+from . import functoolz
 from ._beDRY import (
 	between吗 as between吗, consecutive吗 as consecutive吗, DOTitems as DOTitems, DOTkeys as DOTkeys, DOTvalues as DOTvalues, exclude as exclude,
 	reverseLookup as reverseLookup, thisHasThat吗 as thisHasThat吗, thisNotHaveThat吗 as thisNotHaveThat吗)
@@ -34,4 +34,3 @@ else:
 
 from . import curried as curried
 
-_signatures.update_signature_registry()
