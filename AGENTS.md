@@ -20,10 +20,13 @@ Read [README.md](README.md) first. It covers the package, tests, CI, and release
 
 ## Runtime contracts
 
-- `src/humpyToolz/_signatures.py` answers the signature questions of `curry` and `memoize`. When `inspect.signature`
-  cannot read a callable, such as `range` or a compiled class like `accumulate`, it reads the callable's signatures from
-  `src/humpyToolz/_signatureStubs`, which `factory/signatureStubs.py` generates from typeshed and the package's
-  `*.pyi` stubs. Do not edit the generated modules. Regenerate them after a stub change: `python -m factory.signatureStubs`.
+- `src/humpyToolz/_signatures.py` answers the signature questions of `curry` and `memoize`. It reads the signatures of
+  the callables of `builtins`, `functools`, and `itertools`, and of the package's compiled classes, such as
+  `accumulate`, from `src/humpyToolz/_signatureStubs`, and asks `inspect.signature` about every other callable.
+  Cython embeds no signature in a compiled class, so the package's compiled functions need no stub.
+- `factory/signatureStubs.py` generates `_signatureStubs` with astToolkit from typeshed and the package's `*.pyi`
+  stubs. Do not edit the generated modules. Regenerate them with Python 3.14 or later after a change to a stub or to a
+  compiled class: `python factory/signatureStubs.py`.
 - `src/humpyToolz/__init__.py` wraps `flip` and `memoize` in `curry` and re-exports them, but keeps static imports
   under `TYPE_CHECKING`. Keep `comp is compose`.
 - `curried/_curryFactory.py` owns the curried bindings. `curried/operator.py` curries every function of the

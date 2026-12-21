@@ -21,8 +21,7 @@ if TYPE_CHECKING:
 	from collections.abc import Callable
 	from typing import Any
 
-reasonMapPython312: str = ('Before Python 3.13, `inspect` cannot read the signature of `map`, and typeshed spells its arities as six overloads,'
-	' which disagree.')
+reasonMapOverloads: str = 'typeshed spells the arities of `map` as six overloads, which disagree.'
 
 parametersArguments: tuple[ParameterSet, ...] = (
 	pytest.param(flip.func, (), {}, False, True, id='flipEmpty'),
@@ -163,7 +162,7 @@ def test_is_partial_args(func: Callable[..., Any], args: tuple[Any, ...], kwargs
 	pytest.param(flip.func, 3, id='flip'),
 	# Reference: upstream toolz's docstring counts required positional arguments, so a keyword-only parameter counts none.
 	pytest.param(signatureXKeywordOnly, 0, id='signatureXKeywordOnly'),
-	pytest.param(map, 2, id='map', marks=pytest.mark.xfail(sys.version_info < (3, 13), strict=True, reason=reasonMapPython312)),
+	pytest.param(map, 2, id='map', marks=pytest.mark.xfail(strict=True, reason=reasonMapOverloads)),
 	pytest.param(dict, None, id='dict'),
 ))
 def test_num_required_args(func: Callable[..., Any], expected: int | None) -> None:
@@ -193,7 +192,7 @@ def test_has_keywords(func: Callable[..., Any], expected: bool | None) -> None:
 	pytest.param(signatureKwargs, False, id='signatureKwargs'),
 	pytest.param(signatureXYArgsKwargs, True, id='signatureXYArgsKwargs'),
 	pytest.param(flip.func, True, id='flip'),
-	pytest.param(map, True, id='map', marks=pytest.mark.xfail(sys.version_info < (3, 13), strict=True, reason=reasonMapPython312)),
+	pytest.param(map, True, id='map', marks=pytest.mark.xfail(strict=True, reason=reasonMapOverloads)),
 	pytest.param(max, None, id='max'),
 	pytest.param(1, False, id='notCallable'),
 ))
@@ -206,7 +205,7 @@ def test_has_varargs(func: Callable[..., Any], expected: bool | None) -> None:
 	pytest.param(1, signatureX, True, id='1-signatureX'),
 	pytest.param(1, signatureXArgs, False, id='1-signatureXArgs'),
 	pytest.param(1, all, True, id='1-all'),
-	pytest.param(2, map, False, id='2-map', marks=pytest.mark.xfail(sys.version_info < (3, 13), strict=True, reason=reasonMapPython312)),
+	pytest.param(2, map, False, id='2-map', marks=pytest.mark.xfail(sys.version_info < (3, 14), strict=True, reason=reasonMapOverloads)),
 	pytest.param(2, range, False, id='2-range'),
 ))
 def test_is_arity(n: int, func: Callable[..., Any], expected: bool | None) -> None:

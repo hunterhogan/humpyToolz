@@ -12,35 +12,46 @@ if TYPE_CHECKING:
 	from collections.abc import Callable, Iterable, Iterator, Mapping
 	from types import FunctionType, ModuleType
 
+def getPairsIdentityStub(identifierModule: str, moduleStubs: ModuleType) -> Iterator[tuple[int, Callable[..., Any]]]:
+	boxOfMembers: list[tuple[str, FunctionType]] = getmembers(moduleStubs, isfunction)
+	return zip(map(id, map(getattr, repeat(import_module(identifierModule)), map(itemgetter(0), boxOfMembers), repeat(None)))
+		, map(itemgetter(1), boxOfMembers), strict=True)
+
+@cache
+def getLookupStubByIdentity() -> dict[int, Callable[..., Any]]:
+	lookupSignatureStubs: dict[str, ModuleType] = import_module('humpyToolz._signatureStubs').lookupSignatureStubs
+	lookupStubByIdentity: dict[int, Callable[..., Any]] = dict(chain.from_iterable(map(getPairsIdentityStub, lookupSignatureStubs.keys(), lookupSignatureStubs.values())))
+	lookupStubByIdentity.pop(id(None), None)
+	return lookupStubByIdentity
+
+@cache
+def getSignaturesStub(signatureStub: Callable[..., Any]) -> tuple[Signature, ...]:
+	return tuple(map(signature, get_overloads(signatureStub) or (signatureStub,)))
+
 def signature_or_spec(func: Callable[..., Any]) -> Signature | None:
+	signatureStub: Callable[..., Any] | None = getLookupStubByIdentity().get(id(func))
+	if signatureStub is not None:
+		boxOfSignatures: tuple[Signature, ...] = getSignaturesStub(signatureStub)
+		if len(boxOfSignatures) == 1:
+			return boxOfSignatures[0]
+		return None
 	try:
 		return signature(func)
 	except (ValueError, TypeError):
 		return None
 
-def getPairsCallableStub(identifierModule: str, moduleStubs: ModuleType) -> Iterator[tuple[object, Callable[..., Any]]]:
-	boxOfMembers: list[tuple[str, FunctionType]] = getmembers(moduleStubs, isfunction)
-	return zip(map(getattr, repeat(import_module(identifierModule)), map(itemgetter(0), boxOfMembers), repeat(None)), map(itemgetter(1), boxOfMembers), strict=True)
-
-@cache
-def getLookupSignatureStubs() -> dict[object, Callable[..., Any]]:
-	lookupSignatureStubs: dict[str, ModuleType] = import_module('humpyToolz._signatureStubs').lookupSignatureStubs
-	lookupCallableStub: dict[object, Callable[..., Any]] = dict(chain.from_iterable(map(getPairsCallableStub, lookupSignatureStubs.keys(), lookupSignatureStubs.values())))
-	lookupCallableStub.pop(None, None)
-	return lookupCallableStub
-
 def getSignatures(func: Callable[..., Any], sigspec: Signature | None = None) -> tuple[Signature, ...] | None:
 	if sigspec is not None:
 		return (sigspec,)
+	signatureStub: Callable[..., Any] | None = getLookupStubByIdentity().get(id(func))
+	if signatureStub is not None:
+		return getSignaturesStub(signatureStub)
 	if not callable(func):
 		return ()
 	sigspec = signature_or_spec(func)
-	if sigspec is not None:
-		return (sigspec,)
-	signatureStub: Callable[..., Any] | None = getLookupSignatureStubs().get(func)
-	if signatureStub is None:
+	if sigspec is None:
 		return None
-	return tuple(map(signature, get_overloads(signatureStub) or (signatureStub,)))
+	return (sigspec,)
 
 def agree(boxOfAnswers: Iterable[bool]) -> bool | None:
 	answers: frozenset[bool] = frozenset(boxOfAnswers)
@@ -75,7 +86,7 @@ def isArity(n: int, sigspec: Signature) -> bool:
 	return countArgumentsRequired(sigspec) == n and not hasVarargs(sigspec) and not hasKeywords(sigspec)
 
 def makeKeywordsBindable(sigspec: Signature, kwargs: Mapping[str, Any]) -> Mapping[str, Any]:
-	if Parameter.VAR_KEYWORD in getKinds(sigspec):
+	if kwargs and Parameter.VAR_KEYWORD in getKinds(sigspec):
 		return dissoc(kwargs, *map(attrgetter('name'), filter(isPositionalOnly, sigspec.parameters.values())))
 	return kwargs
 
