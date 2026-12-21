@@ -1027,14 +1027,14 @@ cdef class _diff_key:
 		return self
 
 	def __next__(self):
-		cdef object val, val2, items
+		cdef object val, items, keys
 		cdef Py_ssize_t i
 		while True:
 			items = next(self.iters)
-			val = self.key(<object>PyTuple_GET_ITEM(items, 0))
+			keys = tuple(map(self.key, items))
+			val = <object>PyTuple_GET_ITEM(keys, 0)
 			for i in range(1, self.N):
-				val2 = self.key(<object>PyTuple_GET_ITEM(items, i))
-				if PyObject_RichCompareBool(val, val2, Py_NE):
+				if PyObject_RichCompareBool(val, <object>PyTuple_GET_ITEM(keys, i), Py_NE):
 					return items
 
 cdef class _diff_identity:
