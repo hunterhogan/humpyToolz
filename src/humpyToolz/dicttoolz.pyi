@@ -1,8 +1,8 @@
-from collections.abc import Callable, Hashable, Iterable, Mapping, MutableMapping
+from collections.abc import Callable, Hashable, Iterable, Mapping, MutableMapping, Sequence
 from humpyToolz.theTypes import CanGetSetitem
 from optype import CanBool, CanGetitem
 from optype.typing import AnyIterable, EmptyIterable
-from typing import Any, Literal, overload, TypeGuard
+from typing import Any, Literal, overload, SupportsIndex, TypeGuard
 from typing_extensions import TypeIs
 
 __all__ = ('assoc', 'assoc_in', 'dissoc', 'get_in', 'itemfilter', 'itemmap', 'keyfilter', 'keymap', 'merge', 'merge_with', 'update_in', 'valfilter', 'valmap')
@@ -59,6 +59,10 @@ def get_in[Key0, Key1, Value](keys: tuple[Key0, Key1], coll: Mapping[Key0, Mappi
 @overload
 def get_in[Key0, Key1, Value](keys: tuple[Key0, Key1], coll: Mapping[Key0, Mapping[Key1, Value]], default: object = None, *, no_default: Literal[True]) -> Value: ...
 @overload
+def get_in[Value](keys: tuple[SupportsIndex, SupportsIndex], coll: Sequence[Sequence[Value]], default: object, no_default: Literal[True]) -> Value: ...
+@overload
+def get_in[Value](keys: tuple[SupportsIndex, SupportsIndex], coll: Sequence[Sequence[Value]], default: object = None, *, no_default: Literal[True]) -> Value: ...
+@overload
 def get_in[Key0, Key1, Value](keys: tuple[Key0, Key1], coll: CanGetitem[Key0, CanGetSetitem[Key1, Value]], default: object, no_default: Literal[True]) -> Value: ...
 @overload
 def get_in[Key0, Key1, Value](keys: tuple[Key0, Key1], coll: CanGetitem[Key0, CanGetitem[Key1, Value]], default: object, no_default: Literal[True]) -> Value: ...
@@ -71,6 +75,10 @@ def get_in[Key0, Key1, Key2, Value](keys: tuple[Key0, Key1, Key2], coll: Mapping
 @overload
 def get_in[Key0, Key1, Key2, Value](keys: tuple[Key0, Key1, Key2], coll: Mapping[Key0, Mapping[Key1, Mapping[Key2, Value]]], default: object = None, *, no_default: Literal[True]) -> Value: ...
 @overload
+def get_in[Value](keys: tuple[SupportsIndex, SupportsIndex, SupportsIndex], coll: Sequence[Sequence[Sequence[Value]]], default: object, no_default: Literal[True]) -> Value: ...
+@overload
+def get_in[Value](keys: tuple[SupportsIndex, SupportsIndex, SupportsIndex], coll: Sequence[Sequence[Sequence[Value]]], default: object = None, *, no_default: Literal[True]) -> Value: ...
+@overload
 def get_in[Key0, Key1, Key2, Value](keys: tuple[Key0, Key1, Key2], coll: CanGetitem[Key0, CanGetitem[Key1, CanGetitem[Key2, Value]]], default: object, no_default: Literal[True]) -> Value: ...
 @overload
 def get_in[Key0, Key1, Key2, Value](keys: tuple[Key0, Key1, Key2], coll: CanGetitem[Key0, CanGetitem[Key1, CanGetitem[Key2, Value]]], default: object = None, *, no_default: Literal[True]) -> Value: ...
@@ -78,6 +86,10 @@ def get_in[Key0, Key1, Key2, Value](keys: tuple[Key0, Key1, Key2], coll: CanGeti
 def get_in[Key0, Key1, Key2, Key3, Value](keys: tuple[Key0, Key1, Key2, Key3], coll: Mapping[Key0, Mapping[Key1, Mapping[Key2, Mapping[Key3, Value]]]], default: object, no_default: Literal[True]) -> Value: ...
 @overload
 def get_in[Key0, Key1, Key2, Key3, Value](keys: tuple[Key0, Key1, Key2, Key3], coll: Mapping[Key0, Mapping[Key1, Mapping[Key2, Mapping[Key3, Value]]]], default: object = None, *, no_default: Literal[True]) -> Value: ...
+@overload
+def get_in[Value](keys: tuple[SupportsIndex, SupportsIndex, SupportsIndex, SupportsIndex], coll: Sequence[Sequence[Sequence[Sequence[Value]]]], default: object, no_default: Literal[True]) -> Value: ...
+@overload
+def get_in[Value](keys: tuple[SupportsIndex, SupportsIndex, SupportsIndex, SupportsIndex], coll: Sequence[Sequence[Sequence[Sequence[Value]]]], default: object = None, *, no_default: Literal[True]) -> Value: ...
 @overload
 def get_in[Key0, Key1, Key2, Key3, Value](keys: tuple[Key0, Key1, Key2, Key3], coll: CanGetitem[Key0, CanGetitem[Key1, CanGetitem[Key2, CanGetitem[Key3, Value]]]], default: object, no_default: Literal[True]) -> Value: ...
 @overload
@@ -97,6 +109,14 @@ def get_in[Key0, Key1, Value, Value_default](keys: tuple[Key0, Key1], coll: Mapp
 
 @overload
 def get_in[Key0, Key1, Value](keys: tuple[Key0, Key1], coll: Mapping[Key0, Mapping[Key1, Value]], default: None = None, no_default: CanBool = False) -> Value | None:
+	...
+
+@overload
+def get_in[Value, Value_default](keys: tuple[SupportsIndex, SupportsIndex], coll: Sequence[Sequence[Value]], default: Value_default, no_default: CanBool = False) -> Value | Value_default:
+	...
+
+@overload
+def get_in[Value](keys: tuple[SupportsIndex, SupportsIndex], coll: Sequence[Sequence[Value]], default: None = None, no_default: CanBool = False) -> Value | None:
 	...
 
 @overload
@@ -124,6 +144,14 @@ def get_in[Key0, Key1, Key2, Value](keys: tuple[Key0, Key1, Key2], coll: Mapping
 	...
 
 @overload
+def get_in[Value, Value_default](keys: tuple[SupportsIndex, SupportsIndex, SupportsIndex], coll: Sequence[Sequence[Sequence[Value]]], default: Value_default, no_default: CanBool = False) -> Value | Value_default:
+	...
+
+@overload
+def get_in[Value](keys: tuple[SupportsIndex, SupportsIndex, SupportsIndex], coll: Sequence[Sequence[Sequence[Value]]], default: None = None, no_default: CanBool = False) -> Value | None:
+	...
+
+@overload
 def get_in[Key0, Key1, Key2, Value, Value_default](keys: tuple[Key0, Key1, Key2], coll: CanGetitem[Key0, CanGetitem[Key1, CanGetitem[Key2, Value]]], default: Value_default, no_default: CanBool = False) -> Value | Value_default:
 	...
 
@@ -137,6 +165,14 @@ def get_in[Key0, Key1, Key2, Key3, Value, Value_default](keys: tuple[Key0, Key1,
 
 @overload
 def get_in[Key0, Key1, Key2, Key3, Value](keys: tuple[Key0, Key1, Key2, Key3], coll: Mapping[Key0, Mapping[Key1, Mapping[Key2, Mapping[Key3, Value]]]], default: None = None, no_default: CanBool = False) -> Value | None:
+	...
+
+@overload
+def get_in[Value, Value_default](keys: tuple[SupportsIndex, SupportsIndex, SupportsIndex, SupportsIndex], coll: Sequence[Sequence[Sequence[Sequence[Value]]]], default: Value_default, no_default: CanBool = False) -> Value | Value_default:
+	...
+
+@overload
+def get_in[Value](keys: tuple[SupportsIndex, SupportsIndex, SupportsIndex, SupportsIndex], coll: Sequence[Sequence[Sequence[Sequence[Value]]]], default: None = None, no_default: CanBool = False) -> Value | None:
 	...
 
 @overload
