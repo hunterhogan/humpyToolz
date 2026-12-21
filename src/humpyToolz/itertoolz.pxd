@@ -14,7 +14,7 @@ cpdef object isiterable(object x)
 
 cpdef object take(Py_ssize_t n, object seq)
 
-cpdef object tail(Py_ssize_t n, object seq)
+cpdef object tail(object n, object seq)
 
 cpdef object drop(Py_ssize_t n, object seq)
 
@@ -157,7 +157,7 @@ cdef class _diff_identity:
 
 cdef object c_diff(object seqs, object default=*, object key=*)
 
-cpdef object topk(Py_ssize_t k, object seq, object key=*)
+cpdef object topk(object k, object seq, object key=*)
 
 cpdef object peek(object seq)
 

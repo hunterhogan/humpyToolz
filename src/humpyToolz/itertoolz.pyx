@@ -19,6 +19,7 @@ from itertools import chain as concatv, filterfalse as remove
 from more_itertools import all_unique as isdistinct, ilen as count, intersperse as interpose, iterate, unique_everseen as unique
 import itertools
 import operator
+import sys
 from humpyToolz import utils
 
 # cdef aliases to eliminate global lookups
@@ -36,8 +37,12 @@ cdef object islice = itertools.islice
 cdef object zip_longest = itertools.zip_longest
 del itertools
 
+cdef object index = operator.index
 cdef object itemgetter = operator.itemgetter
 del operator
+
+cdef object maxsize = sys.maxsize
+del sys
 
 cdef object no_default = utils.no_default
 del utils
@@ -232,7 +237,7 @@ cpdef object take(Py_ssize_t n, object seq):
 	"""
 	return islice(seq, n)
 
-cpdef object tail(Py_ssize_t n, object seq):
+cpdef object tail(object n, object seq):
 	"""The last n elements of a sequence
 
 	>>> tail(2, [10, 20, 30, 40, 50])
@@ -243,9 +248,10 @@ cpdef object tail(Py_ssize_t n, object seq):
 		drop
 		take
 	"""
+	n = index(n)
 	if PySequence_Check(seq) and PyMapping_Check(seq) and not isinstance(seq, Mapping):
 		return seq[max(0, len(seq) - n):]
-	return tuple(deque(seq, n))
+	return tuple(deque(seq, min(n, maxsize)))
 
 cpdef object drop(Py_ssize_t n, object seq):
 	"""The sequence following the first n elements
@@ -1083,7 +1089,7 @@ def diff(*seqs, default=no_default, key=None):
 		seqs = seqs[0]
 	return c_diff(seqs, default=default, key=key)
 
-cpdef object topk(Py_ssize_t k, object seq, object key=None):
+cpdef object topk(object k, object seq, object key=None):
 	"""Find the k largest elements of a sequence
 
 	Operates lazily in ``n*log(k)`` time
@@ -1100,17 +1106,17 @@ cpdef object topk(Py_ssize_t k, object seq, object key=None):
 	--------
 		heapq.nlargest
 	"""
+	cdef Py_ssize_t i = max(0, min(index(k), maxsize))
 	cdef object item, val, top
 	cdef object it = iter(seq)
 	cdef object _heapreplace = heapreplace
-	cdef Py_ssize_t i = k
 	cdef list pq = []
 
 	if key is not None and not callable(key):
 		key = getter(key)
 
-	if k < 2:
-		if k < 1:
+	if i < 2:
+		if i < 1:
 			return ()
 		top = list(take(1, it))
 		if len(top) == 0:
