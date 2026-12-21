@@ -1,0 +1,50 @@
+"""I use this module to create the curried functions exposed by `humpyToolz.curried`."""
+from __future__ import annotations
+
+import humpyToolz
+
+accumulate = humpyToolz.curry(humpyToolz.accumulate)
+assoc = humpyToolz.curry(humpyToolz.assoc)
+assoc_in = humpyToolz.curry(humpyToolz.assoc_in)
+cons = humpyToolz.curry(humpyToolz.cons)
+countby = humpyToolz.curry(humpyToolz.countby)
+dissoc = humpyToolz.curry(humpyToolz.dissoc)
+do = humpyToolz.curry(humpyToolz.do)
+drop = humpyToolz.curry(humpyToolz.drop)
+excepts = humpyToolz.curry(humpyToolz.excepts)
+filter = humpyToolz.curry(humpyToolz.filter)  # ruff: ignore[builtin-variable-shadowing]
+get = humpyToolz.curry(humpyToolz.get)
+get_in = humpyToolz.curry(humpyToolz.get_in)
+groupby = humpyToolz.curry(humpyToolz.groupby)
+interpose = humpyToolz.curry(humpyToolz.interpose)
+isdistinct = humpyToolz.curry(humpyToolz.isdistinct)
+itemfilter = humpyToolz.curry(humpyToolz.itemfilter)
+itemmap = humpyToolz.curry(humpyToolz.itemmap)
+iterate = humpyToolz.curry(humpyToolz.iterate)
+join = humpyToolz.curry(humpyToolz.join)
+keyfilter = humpyToolz.curry(humpyToolz.keyfilter)
+keymap = humpyToolz.curry(humpyToolz.keymap)
+map = humpyToolz.curry(humpyToolz.map)  # ruff: ignore[builtin-variable-shadowing]
+mapcat = humpyToolz.curry(humpyToolz.mapcat)
+nth = humpyToolz.curry(humpyToolz.nth)
+partial = humpyToolz.curry(humpyToolz.partial)
+partition = humpyToolz.curry(humpyToolz.partition)
+partition_all = humpyToolz.curry(humpyToolz.partition_all)
+partitionby = humpyToolz.curry(humpyToolz.partitionby)
+peekn = humpyToolz.curry(humpyToolz.peekn)
+pluck = humpyToolz.curry(humpyToolz.pluck)
+random_sample = humpyToolz.curry(humpyToolz.random_sample)
+reduce = humpyToolz.curry(humpyToolz.reduce)
+reduceby = humpyToolz.curry(humpyToolz.reduceby)
+remove = humpyToolz.curry(humpyToolz.remove)
+sliding_window = humpyToolz.curry(humpyToolz.sliding_window)
+sorted = humpyToolz.curry(humpyToolz.sorted)  # ruff: ignore[builtin-variable-shadowing]
+tail = humpyToolz.curry(humpyToolz.tail)
+take = humpyToolz.curry(humpyToolz.take)
+take_nth = humpyToolz.curry(humpyToolz.take_nth)
+topk = humpyToolz.curry(humpyToolz.topk)
+unique = humpyToolz.curry(humpyToolz.unique)
+update_in = humpyToolz.curry(humpyToolz.update_in)
+valfilter = humpyToolz.curry(humpyToolz.valfilter)
+valmap = humpyToolz.curry(humpyToolz.valmap)
+del humpyToolz
