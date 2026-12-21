@@ -50,11 +50,10 @@ Read [README.md](README.md) first. It covers the package, tests, CI, and release
 - When Hunter asks for an alias, its editor hover text is part of the contract. Check runtime identity, typing,
   and the hover and signature help for both names. A runtime docstring does not show what Pylance displays for a
   stubbed callable.
-- `get_in`: for paths of two or more keys, the `Mapping` overloads come before the `CanGetitem` overloads. With
-  nested `CanGetitem` alone, ty infers `Unknown` for `dict[str, dict[str, int]]`. The two-key
-  `CanGetitem[Key0, CanGetSetitem[Key1, Value]]` overloads are the only ones that let ty resolve
-  `list[list[int]]`. Longer nested-`Sequence` paths are
-  [#164](https://github.com/hunterhogan/Z0Z_tools/issues/164).
+- `get_in`: for paths of two to four keys, the `Mapping` overloads come first, then the nested-`Sequence` overloads
+  with `SupportsIndex` keys, then the `CanGetitem` overloads. With nested `CanGetitem` alone, ty infers `Unknown`
+  for `dict[str, dict[str, int]]`, and neither checker resolves nested lists past two keys. Only the `Sequence`
+  overloads let pyrefly resolve `list[list[int]]`.
 - `update_in`: the overloads with `default: None` require `func` to accept `None`, because the compiled function
   calls `func(default)` when the path is missing. A callback that rejects `None` falls through to the
   `dict[Any, Any]` overload, so no checker reports an error.
