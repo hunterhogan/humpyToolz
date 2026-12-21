@@ -36,7 +36,7 @@ and adds the tools for building and development.
 | Path | Contents |
 | --- | --- |
 | `src/humpyToolz/*.pyx`, `*.pxd` | Cython implementations and declarations |
-| `src/humpyToolz/*.c` | Generated C sources |
+| `src/humpyToolz/*.c` | Generated C sources, which Git ignores |
 | `src/humpyToolz/*.pyi` | Type stubs for the compiled modules |
 | `src/humpyToolz/curried/` | Curried bindings and the curried `operator` module |
 | `src/humpyToolz/_beDRY.py` | Membership and ordering predicates, sequence filtering, and mapping utilities |
@@ -45,7 +45,7 @@ and adds the tools for building and development.
 | `factory/signatureStubs.py` | Writes `_signatureStubs` from typeshed and the package's `*.pyi` stubs |
 | `tests/` | Checkout and installed-wheel tests |
 
-After a Cython source change, rebuild the extensions and regenerate the tracked C files.
+After a Cython source change, regenerate the C files and rebuild the extensions.
 
 ```bash
 python -c "from Cython.Build import cythonize; cythonize('src/humpyToolz/*.pyx', force=True)"

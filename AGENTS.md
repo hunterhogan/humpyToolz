@@ -14,7 +14,7 @@ Read [README.md](README.md) first. It covers the package, tests, CI, and release
 ## Compiled modules
 
 - The implementation is in `src/humpyToolz/*.pyx`, with Cython declarations in `*.pxd` and type stubs in `*.pyi`.
-  The generated `*.c` files are tracked.
+  Git ignores the generated `*.c` files and the built `*.so` and `*.pyd` files.
 - A change to a private Cython layout in a `.pxd` file can change other generated C files, such as `recipes.c`.
   Rebuild, and test every compiled module that uses the declaration.
 
