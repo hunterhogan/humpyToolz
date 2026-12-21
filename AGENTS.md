@@ -20,8 +20,10 @@ Read [README.md](README.md) first. It covers the package, tests, CI, and release
 
 ## Runtime contracts
 
-- `src/humpyToolz/_signatures.py` supplies fallback signature metadata for builtins and compiled functions, which
-  `curry` and `memoize` use.
+- `src/humpyToolz/_signatures.py` answers the signature questions of `curry` and `memoize`. When `inspect.signature`
+  cannot read a callable, such as `range` or a compiled class like `accumulate`, it reads the callable's signatures from
+  `src/humpyToolz/_signatureStubs`, which `factory/signatureStubs.py` generates from typeshed and the package's
+  `*.pyi` stubs. Do not edit the generated modules. Regenerate them after a stub change: `python -m factory.signatureStubs`.
 - `src/humpyToolz/__init__.py` wraps `flip` and `memoize` in `curry` and re-exports them, but keeps static imports
   under `TYPE_CHECKING`. Keep `comp is compose`.
 - `curried/_curryFactory.py` owns the curried bindings. `curried/operator.py` curries every function of the
