@@ -14,7 +14,7 @@ cpdef object isiterable(object x)
 
 cpdef object take(Py_ssize_t n, object seq)
 
-cpdef object tail(Py_ssize_t n, object seq)
+cpdef object tail(object n, object seq)
 
 cpdef object drop(Py_ssize_t n, object seq)
 

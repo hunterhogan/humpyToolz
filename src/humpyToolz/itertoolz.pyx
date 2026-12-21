@@ -237,7 +237,7 @@ cpdef object take(Py_ssize_t n, object seq):
 	"""
 	return islice(seq, n)
 
-cpdef object tail(Py_ssize_t n, object seq):
+cpdef object tail(object n, object seq):
 	"""The last n elements of a sequence
 
 	>>> tail(2, [10, 20, 30, 40, 50])
@@ -248,9 +248,10 @@ cpdef object tail(Py_ssize_t n, object seq):
 		drop
 		take
 	"""
+	n = index(n)
 	if PySequence_Check(seq) and PyMapping_Check(seq) and not isinstance(seq, Mapping):
 		return seq[max(0, len(seq) - n):]
-	return tuple(deque(seq, n))
+	return tuple(deque(seq, min(n, maxsize)))
 
 cpdef object drop(Py_ssize_t n, object seq):
 	"""The sequence following the first n elements
