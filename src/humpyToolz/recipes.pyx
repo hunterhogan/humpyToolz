@@ -1,6 +1,18 @@
 # cython: embedsignature=True
 # cython: freethreading_compatible=True
 # cython: language_level=3
+"""Count and partition the items of an iterable by a key.
+
+(AI generated docstring)
+
+Contents
+--------
+Functions
+	countby
+		Count the items that share a key.
+	partitionby
+		Divide an iterable at each change of a key.
+"""
 from cpython.sequence cimport PySequence_Tuple
 from humpyToolz.itertoolz cimport frequencies, pluck
 
@@ -39,15 +51,17 @@ cpdef object countby(object key, object seq):
 cdef class partitionby:
 	"""Partition a sequence according to a function.
 
-	Partition `s` into a sequence of lists such that, when traversing
-	`s`, every time the output of `func` changes a new list is started
-	and that and subsequent items are collected into that list.
+	Partition `seq` into a sequence of tuples such that, when traversing `seq`, every time the output
+	of `func` changes a new tuple is started and that and subsequent items are collected into that
+	tuple.
 
 	Returns
 	-------
 	partitionBy : Iterator[tuple[T, ...]]
-	An iterator of tuples, each containing a partition of `seq`.
+		An iterator of tuples, each containing a partition of `seq`.
 
+	Examples
+	--------
 	>>> is_space = lambda c: c == ' '
 	>>> list(partitionby(is_space, 'I have space'))
 	[('I',), (' ',), ('h', 'a', 'v', 'e'), (' ',), ('s', 'p', 'a', 'c', 'e')]
@@ -58,9 +72,7 @@ cdef class partitionby:
 
 	See Also
 	--------
-		partition
-		groupby
-		itertools.groupby
+		partition groupby itertools.groupby
 	"""
 	def __cinit__(self, object func, object seq):
 		self.iter_groupby = groupby(seq, key=func)

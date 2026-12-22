@@ -1,6 +1,49 @@
 # cython: embedsignature=True
 # cython: freethreading_compatible=True
 # cython: language_level=3
+"""Compose, curry, and cache functions, and pass values through them.
+
+(AI generated docstring)
+
+You can use these functions to build a new function from existing functions, or to apply several
+functions to one value.
+
+Contents
+--------
+Functions that make functions
+	complement
+		Make a predicate that gives the opposite answer.
+	compose
+		Combine functions that run from last to first.
+	compose_left
+		Combine functions that run from first to last.
+	curry
+		Make a function that accepts its arguments in several calls.
+	excepts
+		Make a function that handles exceptions.
+	juxt
+		Make a function that applies several functions to the same arguments.
+	memoize
+		Make a function that remembers its results.
+
+Functions that call functions
+	apply
+		Call a function with the other arguments.
+	do
+		Call a function for its side effect.
+	flip
+		Call a function with its positional arguments in reverse order.
+	pipe
+		Pass a value through functions.
+	thread_first
+		Pass a value through functions as the first argument.
+	thread_last
+		Pass a value through functions as the last argument.
+
+Other functions
+	identity
+		Obtain the argument unchanged.
+"""
 from collections.abc import Callable
 from functools import partial
 from inspect import Signature
@@ -97,6 +140,44 @@ cdef object c_thread_first(object val, object forms):
 def thread_first(val, *forms):
 	"""Thread value through a sequence of functions/forms
 
+	(AI generated docstring)
+
+	You can write a sequence of calls in the order in which they run. Each form gets the result of the
+	previous form as its first argument.
+
+	So in general
+		thread_first(x, f, (g, y, z))
+	expands to
+		g(f(x), y, z)
+
+	Parameters
+	----------
+	val : T
+		Value for the first form. Without any forms, `val` is the result.
+	*forms : Callable[[T], R] | tuple[Callable[..., R], *tuple[Any, ...]]
+		Functions to call. If the function expects more than one input you can specify those inputs in
+		a tuple, after the function. The value is used as the first input. A form that is callable is
+		always called with only the value, even if it is also a `tuple`.
+
+	Returns
+	-------
+	result : R
+		Result of the last form.
+
+	Raises
+	------
+	TypeError
+		A form is neither callable nor a `tuple`, or the first item of a `tuple` is not callable.
+
+	See Also
+	--------
+	`thread_last`
+		Use the value as the last input.
+	`pipe`
+		Pass a value through functions that take one argument.
+
+	Examples
+	--------
 	>>> def double(x):
 	...     return 2 * x
 	>>> def inc(x):
@@ -104,24 +185,12 @@ def thread_first(val, *forms):
 	>>> thread_first(1, inc, double)
 	4
 
-	If the function expects more than one input you can specify those inputs
-	in a tuple.  The value is used as the first input.
-
 	>>> def add(x, y):
 	...     return x + y
 	>>> def pow(x, y):
 	...     return x**y
 	>>> thread_first(1, (add, 4), (pow, 2))  # pow(add(1, 4), 2)
 	25
-
-	So in general
-		thread_first(x, f, (g, y, z))
-	expands to
-		g(f(x), y, z)
-
-	See Also
-	--------
-		thread_last
 	"""
 	return c_thread_first(val, forms)
 
@@ -139,15 +208,50 @@ cdef object c_thread_last(object val, object forms):
 def thread_last(val, *forms):
 	"""Thread value through a sequence of functions/forms
 
+	(AI generated docstring)
+
+	You can write a sequence of calls in the order in which they run. Each form gets the result of the
+	previous form as its last argument, where functions such as `map` and `filter` take their data.
+
+	So in general
+		thread_last(x, f, (g, y, z))
+	expands to
+		g(y, z, f(x))
+
+	Parameters
+	----------
+	val : T
+		Value for the first form. Without any forms, `val` is the result.
+	*forms : Callable[[T], R] | tuple[Callable[..., R], *tuple[Any, ...]]
+		Functions to call. If the function expects more than one input you can specify those inputs in
+		a tuple, after the function. The value is used as the last input. A form that is callable is
+		always called with only the value, even if it is also a `tuple`.
+
+	Returns
+	-------
+	result : R
+		Result of the last form.
+
+	Raises
+	------
+	TypeError
+		A form is neither callable nor a `tuple`, or the first item of a `tuple` is not callable.
+
+	See Also
+	--------
+	`thread_first`
+		Use the value as the first input.
+	`pipe`
+		Pass a value through functions that take one argument.
+
+	Examples
+	--------
 	>>> def double(x):
 	...     return 2 * x
 	>>> def inc(x):
 	...     return x + 1
 	>>> thread_last(1, inc, double)
 	4
-
-	If the function expects more than one input you can specify those inputs
-	in a tuple.  The value is used as the last input.
 
 	>>> def add(x, y):
 	...     return x + y
@@ -156,19 +260,10 @@ def thread_last(val, *forms):
 	>>> thread_last(1, (add, 4), (pow, 2))  # pow(2, add(4, 1))
 	32
 
-	So in general
-		thread_last(x, f, (g, y, z))
-	expands to
-		g(y, z, f(x))
-
 	>>> def iseven(x):
 	...     return x % 2 == 0
 	>>> list(thread_last([1, 2, 3], (map, inc), (filter, iseven)))
 	[2, 4]
-
-	See Also
-	--------
-		thread_first
 	"""
 	return c_thread_last(val, forms)
 
@@ -183,6 +278,10 @@ cdef struct partialobject:
 cdef object _empty_partial = partial(lambda: None)
 
 cdef object _empty_kwargs():
+	"""I use this to get what an empty `functools.partial` stores for its keyword arguments.
+
+	(AI generated docstring)
+	"""
 	if <object> (<partialobject*> _empty_partial).kw is None:
 		return None
 	return PyDict_New()
@@ -190,9 +289,52 @@ cdef object _empty_kwargs():
 cdef class curry:
 	"""Curry a callable function
 
-	Enables partial application of arguments through calling a function with an
-	incomplete set of arguments.
+	(AI generated docstring)
 
+	Enables partial application of arguments through calling a function with an incomplete set of
+	arguments. Each incomplete call returns a new `curry` that remembers the arguments so far, and the
+	call that completes the arguments returns the result of the function.
+
+	`curry` always calls the function first. If the function raises `TypeError`, `curry` compares the
+	arguments with the signature of the function, and it returns a new `curry` only if more arguments
+	could make the call valid. Otherwise, you get the `TypeError`. If the function accepts `*args`, or
+	if its signature is unknown, `curry` can't know whether the call was complete. When such a
+	function raises `TypeError` for arguments that its signature allows, you get a new `curry`, even
+	if the error came from the body of the function. Use `call` to see that `TypeError`.
+
+	The documentation of toolz explains currying with more examples [1].
+
+	Parameters
+	----------
+	func : Callable[P, T]
+		Function to curry. If `func` is a `curry` or a `functools.partial`, the new `curry` has the
+		same function and its stored arguments.
+	*args : object
+		Positional arguments to store.
+	**kwargs : object
+		Keyword arguments to store. A later call can replace a stored keyword argument.
+
+	Raises
+	------
+	TypeError
+		`func` is not callable.
+
+	Attributes
+	----------
+	func : Callable[P, T]
+		Function that `curry` calls.
+	args : tuple[object, ...]
+		Positional arguments stored so far.
+	keywords : dict[str, object]
+		Keyword arguments stored so far.
+
+	See Also
+	--------
+	`humpyToolz.curried`
+		Import functions that are already curried.
+
+	Examples
+	--------
 	>>> def mul(x, y):
 	...     return x * y
 	>>> mul = curry(mul)
@@ -211,10 +353,10 @@ cdef class curry:
 	>>> add(2, 3)
 	5
 
-	See Also
-	--------
-		humpyToolz.curried - namespace of curried functions
-						https://toolz.readthedocs.io/en/latest/curry.html
+	References
+	----------
+	[1] toolz documentation, "Curry"
+		https://toolz.readthedocs.io/en/latest/curry.html
 	"""
 
 	def __cinit__(self, func, /, *args, **kwargs):
@@ -298,6 +440,12 @@ cdef class curry:
 			raise
 
 	def _should_curry(self, args, kwargs, exc=None):
+		"""I use this to make the decision of `_should_curry_internal` for a call that did not happen.
+
+		(AI generated docstring)
+
+		I merge the stored arguments with `args` and `kwargs` first.
+		"""
 		if PyTuple_GET_SIZE(args) == 0:
 			args = self.args
 		elif PyTuple_GET_SIZE(self.args) != 0:
@@ -307,6 +455,22 @@ cdef class curry:
 		return self._should_curry_internal(args, kwargs)
 
 	def _should_curry_internal(self, args, kwargs, exc=None):
+		"""I use this to decide after a `TypeError` whether more arguments could make a valid call.
+
+		(AI generated docstring)
+
+		Parameters
+		----------
+		args : tuple[object, ...]
+			Positional arguments of the failed call, including the stored arguments.
+		kwargs : dict[str, object]
+			Keyword arguments of the failed call, including the stored arguments.
+
+		Returns
+		-------
+		shouldCurry : bool
+			`True` to return a new `curry`, and `False` to raise the `TypeError` again.
+		"""
 		func = self.func
 
 		# `toolz` has these three lines
@@ -336,9 +500,20 @@ cdef class curry:
 			return False
 
 	def bind(self, *args, **kwargs):
+		"""Store more arguments without calling the function, even if the arguments are complete.
+
+		(AI generated docstring)
+		"""
 		return type(self)(self, *args, **kwargs)
 
 	def call(self, *args, **kwargs):
+		"""Call the function with the stored arguments and these arguments.
+
+		(AI generated docstring)
+
+		You can use `call` to see each `TypeError` that the function raises, because `call` never
+		returns a new `curry`.
+		"""
 		cdef object val
 
 		if PyTuple_GET_SIZE(args) == 0:
@@ -419,6 +594,32 @@ cdef class curry:
 		return (_restore_curry, state)
 
 cpdef object _restore_curry(cls, func, args, kwargs, is_decorated):
+	"""I use this to rebuild a `curry` that `pickle` or `copy` stored.
+
+	(AI generated docstring)
+
+	When `curry` decorates a function, the name of the function refers to the `curry`, so `pickle`
+	cannot find the function itself. `curry.__reduce__` then stores the module and the qualified name,
+	and I find the function through the decorated name.
+
+	Parameters
+	----------
+	cls : type[curry[P, T]]
+		Class to construct.
+	func : str | Callable[P, T]
+		The function, or a `str` of its module and qualified name, separated by a colon.
+	args : tuple[Any, ...]
+		Positional arguments to store.
+	kwargs : Mapping[str, Any] | None
+		Keyword arguments to store.
+	is_decorated : bool | None
+		`True` if the name refers to the stored `curry` itself, which is then the result.
+
+	Returns
+	-------
+	curried : curry[P, T]
+		The `curry` that the name refers to, or a new one with the stored arguments.
+	"""
 	if isinstance(func, str):
 		modname, qualname = func.rsplit(':', 1)
 		obj = import_module(modname)
@@ -433,10 +634,56 @@ cpdef object _restore_curry(cls, func, args, kwargs, is_decorated):
 cpdef object memoize(object func, object cache=None, object key=None):
 	"""Cache a function's result for speedy future evaluation
 
-	Considerations:
-		Trades memory for speed.
-		Only use on pure functions.
+	(AI generated docstring)
 
+	You can avoid repeating a slow calculation. The first call with some arguments stores the result,
+	and each later call with the same arguments returns the stored result.
+
+	Considerations:
+		Trades memory for speed. Only use on pure functions.
+
+	Parameters
+	----------
+	func : Callable[P, T]
+		Function whose results to store. An exception is not stored, so the next call with the same
+		arguments calls `func` again.
+	cache : MutableMapping[Key, T]
+		Mapping that stores each result by its key. You can supply a mapping that already has results.
+		If you omit `cache`, `memoize` uses a new, empty `dict`.
+	key : Callable[[tuple[Any, ...], dict[str, Any]], Key]
+		Function that calculates the key of a call. It receives an `args` tuple and `kwargs` dict as
+		input, and must return a hashable value. However, the default key function should be
+		sufficient most of the time.
+
+	Returns
+	-------
+	funcMemoized : Callable[P, T]
+		Function that takes the same arguments as `func`.
+
+	Raises
+	------
+	TypeError
+		The memoized function raises `TypeError` if the key of a call is not hashable.
+
+	Keys of the cache
+	-----------------
+	To supply a `cache` that already has results, or to read the `cache`, you must know its keys.
+	Without a `key` function, the parameters of `func` decide the form of each key.
+
+	- If `func` has one required parameter and no other parameters, the key is the argument itself. -
+	If `func` has several required parameters, or `*args`, the key is the `tuple` of the arguments.
+	- If `func` also has a parameter with a default, a keyword-only parameter, or `**kwargs`, or if
+		its signature is unknown, the key is a `tuple` of two items: the `tuple` of positional
+		arguments, and a `frozenset` of the keyword arguments and their values. An empty item is
+		`None`.
+
+	In the first two cases, a call that uses keyword arguments has a different form of key, which
+	can't equal the key of a call without them. Two calls that pass the same argument in different
+	ways, such as `f(1)` and `f(x=1)`, always have different keys, so `memoize` calls `func` for each
+	of them.
+
+	Examples
+	--------
 	>>> def add(x, y):
 	...     return x + y
 	>>> add = memoize(add)
@@ -447,18 +694,13 @@ cpdef object memoize(object func, object cache=None, object key=None):
 	... def add(x, y):
 	...     return x + y
 
-	Use the ``cache`` keyword to provide a dict-like object as an initial cache
+	Use the `cache` keyword to provide a dict-like object as an initial cache
 
 	>>> @memoize(cache={(1, 2): 3})
 	... def add(x, y):
 	...     return x + y
 
-	Note that the above works as a decorator because ``memoize`` is curried.
-
-	It is also possible to provide a ``key(args, kwargs)`` function that
-	calculates keys used for the cache, which receives an ``args`` tuple and
-	``kwargs`` dict as input, and must return a hashable value.  However,
-	the default key function should be sufficient most of the time.
+	Note that the above works as a decorator because `memoize` is curried.
 
 	>>> # Use key function that ignores extraneous keyword arguments
 	>>> @memoize(key=lambda args, kwargs: args)
@@ -528,6 +770,14 @@ cdef class _memoize:
 		return curry(self, instance)
 
 class _InstanceAnnotations(dict):
+	"""I use this so that `__annotations__` of a `Compose` has the annotations of its callables.
+
+	(AI generated docstring)
+
+	Python also reads `__annotations__` of the class `Compose`, where the value must be a `dict`. This
+	class is therefore a `dict`, which is empty for the class, and a descriptor, which calls `fget`
+	for an instance.
+	"""
 	__slots__ = ('fget',)
 
 	def __init__(self, fget: Callable[["Compose"], dict[str, object]]) -> None:
@@ -539,6 +789,12 @@ class _InstanceAnnotations(dict):
 		return self.fget(obj)
 
 class _InstanceAnnotate(property):
+	"""I use this so that only an instance of `Compose` has a value for `__annotate__`.
+
+	(AI generated docstring)
+
+	For the class `Compose` itself, `__annotate__` is `None`.
+	"""
 	def __get__(self, obj: "Compose | None", type: type | None = None) -> Callable[[int], dict[str, object]] | None:
 		if obj is None:
 			return None
@@ -547,9 +803,37 @@ class _InstanceAnnotate(property):
 cdef class Compose:
 	"""A composition of functions
 
+	(AI generated docstring)
+
+	You can call a `Compose` as you would call its last function. The last function receives the
+	arguments, and each other function receives the result of the function after it, so that
+	`Compose(f, g, h)(x, y)` is the same as `f(g(h(x, y)))`. Usually, `compose` or `compose_left`
+	creates the `Compose`.
+
+	A `Compose` describes itself as one function. Its signature and its annotations have the
+	parameters of `first` and the return type of the function that runs last. Its name joins the names
+	of the functions with `_of_`, as in `str_of_int`. Two `Compose` objects are equal if they have
+	equal functions in the same order.
+
+	Parameters
+	----------
+	*funcs : Callable[..., Any]
+		Functions to combine. Without any functions, the `Compose` returns its argument, as `identity`
+		does.
+
+	Attributes
+	----------
+	first : Callable[..., Any]
+		Function that runs first, which is the last item of `*funcs`.
+	funcs : tuple[Callable[..., Any], ...]
+		The other functions, in the order in which they run.
+
 	See Also
 	--------
-		compose
+	`compose`
+		Combine functions in the same order, without a `Compose` for fewer than two functions.
+	`compose_left`
+		Combine functions in the opposite order.
 	"""
 	# fix for #103, note: we cannot use __name__ at module-scope in cython
 	__module__ = 'humpyToolz.functoolz'
@@ -639,6 +923,22 @@ cdef class Compose:
 			return 'A composition of functions'
 
 	def _combined_annotations(self, annotation_format: int | None = None) -> dict[str, object]:
+		"""I use this to combine the annotations of the first and the last function that run.
+
+		(AI generated docstring)
+
+		Parameters
+		----------
+		annotation_format : int | None = None
+			Format from `annotationlib.Format` for the annotations. Python before 3.14 has no formats,
+			so it needs `None`.
+
+		Returns
+		-------
+		annotations : dict[str, object]
+			Annotation of each annotated parameter, and `return` if the last function has a return
+			type. A function without a readable signature contributes nothing.
+		"""
 		kwargs: dict[str, int] = {}
 		lazy: bool = False
 		if annotation_format is not None:
@@ -678,6 +978,10 @@ cdef class Compose:
 	__annotations__ = _InstanceAnnotations(_combined_annotations)
 
 	def _get_annotate(self) -> Callable[[int], dict[str, object]]:
+		"""I use this to make the function that Python 3.14 calls to evaluate the annotations.
+
+		(AI generated docstring)
+		"""
 		if not PY314:
 			#=SIN= upstream protocol: #240 leaves __annotate__ absent before Python 3.14.
 			raise AttributeError('__annotate__')

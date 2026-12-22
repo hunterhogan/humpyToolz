@@ -1,6 +1,24 @@
 # cython: embedsignature=True
 # cython: freethreading_compatible=True
 # cython: language_level=3
+"""Compile Cython code against `humpyToolz`, and test for exceptions.
+
+(AI generated docstring)
+
+Contents
+--------
+Functions
+	consume
+		`more_itertools.consume`
+	include_dirs
+		Obtain the include directories for a Cython project.
+	raises
+		Check whether a call raises an exception.
+
+Variables
+	no_default
+		Mark the absence of a default value.
+"""
 import os.path
 import humpyToolz
 from more_itertools import consume
@@ -8,6 +26,14 @@ from more_itertools import consume
 __all__ = ['raises', 'no_default', 'include_dirs', 'consume']
 
 no_default = '__no__default__'
+"""Mark the absence of a default value in a call.
+
+(AI generated docstring)
+
+A function such as `get` compares its parameter `default` with `no_default`, so that you can supply
+`None` as a real default. A function treats every `str` that is equal to `no_default` as an absent
+value.
+"""
 
 def raises(err, lamda):
 	"""Check whether calling `lamda` raises `err`.
@@ -48,10 +74,10 @@ def raises(err, lamda):
 		return True
 
 def include_dirs():
-	""" Return a list of directories containing the *.pxd files for ``humpyToolz``
+	"""Return the directories containing the *.pxd files for ``humpyToolz``
 
 	Use this to include ``humpyToolz`` in your own Cython project, which allows
-	fast C bindinds to be imported such as ``from humpyToolz cimport get``.
+	fast C bindings to be imported such as ``from humpyToolz cimport get``.
 
 	Below is a minimal "setup.py" file using ``include_dirs``:
 
