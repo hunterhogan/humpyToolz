@@ -20,6 +20,7 @@ from more_itertools import all_unique as isdistinct, ilen as count, intersperse 
 import itertools
 import operator
 import sys
+import warnings
 from humpyToolz import utils
 
 # cdef aliases to eliminate global lookups
@@ -44,12 +45,22 @@ del operator
 cdef object maxsize = sys.maxsize
 del sys
 
+cdef object warn = warnings.warn
+del warnings
+
 cdef object no_default = utils.no_default
 del utils
 
 cdef inline bint isSentinel(object value, str sentinel):
 	"""Return `True` for `sentinel` and for a `str` equal to it, such as an unpickled copy, and `False` for every other type."""
 	return PyUnicode_CheckExact(value) and <str>value == sentinel
+
+cdef inline object limitToMaxsize(object n):
+	if maxsize < n:
+		message: str = f"I received `{n = }`, but I cannot count higher than `sys.maxsize`, so I used {maxsize} instead."
+		warn(message, UserWarning)
+		return maxsize
+	return n
 
 __all__ = ['remove', 'accumulate', 'groupby', 'merge_sorted', 'interleave',
 		   'unique', 'isiterable', 'isdistinct', 'take', 'drop', 'take_nth',
@@ -224,7 +235,7 @@ cpdef object isiterable(object x):
 		pass
 	return False
 
-cpdef object take(Py_ssize_t n, object seq):
+cpdef object take(object n, object seq):
 	"""The first n elements of a sequence
 
 	>>> list(take(2, [10, 20, 30, 40, 50]))
@@ -235,7 +246,7 @@ cpdef object take(Py_ssize_t n, object seq):
 		drop
 		tail
 	"""
-	return islice(seq, n)
+	return islice(seq, limitToMaxsize(index(n)))
 
 cpdef object tail(object n, object seq):
 	"""The last n elements of a sequence
@@ -251,9 +262,9 @@ cpdef object tail(object n, object seq):
 	n = index(n)
 	if PySequence_Check(seq) and PyMapping_Check(seq) and not isinstance(seq, Mapping):
 		return seq[max(0, len(seq) - n):]
-	return tuple(deque(seq, min(n, maxsize)))
+	return tuple(deque(seq, limitToMaxsize(n)))
 
-cpdef object drop(Py_ssize_t n, object seq):
+cpdef object drop(object n, object seq):
 	"""The sequence following the first n elements
 
 	>>> list(drop(2, [10, 20, 30, 40, 50]))
@@ -264,15 +275,15 @@ cpdef object drop(Py_ssize_t n, object seq):
 		take
 		tail
 	"""
-	return islice(seq, n, None)
+	return islice(seq, limitToMaxsize(index(n)), None)
 
-cpdef object take_nth(Py_ssize_t n, object seq):
+cpdef object take_nth(object n, object seq):
 	"""Every nth item in seq
 
 	>>> list(take_nth(2, [10, 20, 30, 40, 50]))
 	[10, 30, 50]
 	"""
-	return islice(seq, 0, None, n)
+	return islice(seq, 0, None, limitToMaxsize(index(n)))
 
 cpdef object first(object seq):
 	"""The first element in a sequence
@@ -292,19 +303,22 @@ cpdef object second(object seq):
 	next(seq)
 	return next(seq)
 
-cpdef object nth(Py_ssize_t n, object seq):
+cpdef object nth(object n, object seq):
 	"""The nth element in a sequence
 
 	>>> nth(1, 'ABC')
 	'B'
 	"""
+	cdef Py_ssize_t i
+	n = index(n)
 	if PySequence_Check(seq) and not isinstance(seq, Mapping):
 		return seq[n]
 	if n < 0:
 		raise ValueError('"n" must be positive when indexing an iterator')
+	i = limitToMaxsize(n)
 	seq = iter(seq)
-	while n > 0:
-		n -= 1
+	while i > 0:
+		i -= 1
 		next(seq)
 	return next(seq)
 
@@ -1177,7 +1191,7 @@ cpdef object peek(object seq):
 	item = next(iterator)
 	return item, chain((item,), iterator)
 
-cpdef object peekn(Py_ssize_t n, object seq):
+cpdef object peekn(object n, object seq):
 	"""Retrieve the next n elements of a sequence
 
 	Returns a tuple of the first n elements and an iterable equivalent

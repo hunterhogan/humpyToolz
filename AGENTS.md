@@ -44,6 +44,8 @@ Read [README.md](README.md) first. It covers the package, tests, CI, and release
     needed, so the outer input can be infinite.
   - `getter` delegates scalar and multi-key selection to `operator.itemgetter`, and keeps the result shapes for an
     empty list selector and a one-item list selector.
+  - `take`, `drop`, `take_nth`, `peekn`, and `nth` and `tail` on an iterator accept a count above `sys.maxsize`. They
+    use `sys.maxsize` instead, and `limitToMaxsize` warns the caller. `nth` and `tail` give a sequence the exact count.
 
 ## Stub contracts
 
