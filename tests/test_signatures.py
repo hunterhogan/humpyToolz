@@ -28,8 +28,6 @@ if TYPE_CHECKING:
 	from collections.abc import Callable
 	from typing import Any
 
-reasonMapOverloads: str = 'Before Python 3.13, `inspect` cannot read the signature of `map`, and typeshed spells its arities as six overloads, which disagree.'
-
 parametersArguments: tuple[ParameterSet, ...] = (
 	pytest.param(flip.func, (), {}, False, True, id='flipEmpty'),
 	pytest.param(flip.func, (pow,), {}, False, True, id='flipPow'),
@@ -386,7 +384,7 @@ def test_is_partial_args(func: Callable[..., Any], args: tuple[Any, ...], kwargs
 	pytest.param(flip.func, 3, id='flip'),
 	# Reference: upstream toolz's docstring counts required positional arguments, so a keyword-only parameter counts none.
 	pytest.param(signatureXKeywordOnly, 0, id='signatureXKeywordOnly'),
-	pytest.param(map, 2, id='map', marks=pytest.mark.xfail(sys.version_info < (3, 13), strict=True, reason=reasonMapOverloads)),
+	pytest.param(map, 2, id='map'),
 	pytest.param(dict, None, id='dict'),
 	pytest.param(accumulate, 2, id='accumulate'),
 	pytest.param(interleave, 1, id='interleave'),
@@ -410,8 +408,7 @@ def test_num_required_args(func: Callable[..., Any], expected: int | None) -> No
 	pytest.param(signatureXDefault1, True, id='signatureXDefault1'),
 	pytest.param(signatureKwargs, True, id='signatureKwargs'),
 	pytest.param(flip.func, True, id='flip'),
-	pytest.param(int, True, id='int', marks=pytest.mark.xfail(strict=True, reason=(
-		'`inspect` cannot read the signature of `int`, and typeshed requires `base` in the overload that accepts it, so the overloads disagree.'))),
+	pytest.param(int, True, id='int'),
 	pytest.param(sorted, True, id='sorted'),
 	pytest.param(max, True, id='max'),
 	# Reference: Python's documentation of `map`: the keyword-only `strict` is new in Python 3.14.
@@ -440,7 +437,7 @@ def test_has_keywords(func: Callable[..., Any], expected: bool | None) -> None:
 	pytest.param(signatureKwargs, False, id='signatureKwargs'),
 	pytest.param(signatureXYArgsKwargs, True, id='signatureXYArgsKwargs'),
 	pytest.param(flip.func, True, id='flip'),
-	pytest.param(map, True, id='map', marks=pytest.mark.xfail(sys.version_info < (3, 13), strict=True, reason=reasonMapOverloads)),
+	pytest.param(map, True, id='map'),
 	pytest.param(max, None, id='max'),
 	pytest.param(accumulate, False, id='accumulate'),
 	pytest.param(interleave, False, id='interleave'),
@@ -464,7 +461,7 @@ def test_has_varargs(func: Callable[..., Any], expected: bool | None) -> None:
 	pytest.param(1, signatureX, True, id='1-signatureX'),
 	pytest.param(1, signatureXArgs, False, id='1-signatureXArgs'),
 	pytest.param(1, all, True, id='1-all'),
-	pytest.param(2, map, False, id='2-map', marks=pytest.mark.xfail(sys.version_info < (3, 13), strict=True, reason=reasonMapOverloads)),
+	pytest.param(2, map, False, id='2-map'),
 	pytest.param(2, range, False, id='2-range'),
 	pytest.param(2, accumulate, False, id='2-accumulate'),
 	pytest.param(3, accumulate, False, id='3-accumulate'),

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import deque
+from copy import deepcopy
 from Cython.Compiler.TreeFragment import parse_from_strings
 from Cython.Compiler.Visitor import TreeVisitor
 from astToolkit import Be, DOT, dump, Grab, Make, NodeChanger, NodeTourist, Then
@@ -33,6 +34,7 @@ astAttributeOverload: ast.Attribute = Make.Attribute(Make.Name('typing'), 'overl
 astConstantEllipsis: ast.Constant = Make.Constant(...)
 
 lookupArgumentClinic: dict[str, str] = {'str': 'Objects/unicodeobject.c'}
+lookupDocumentation: dict[str, str] = {'int': 'Doc/library/functions.rst'}
 
 class IfThis(astToolkit.IfThis):
 
@@ -57,11 +59,37 @@ def getNameOverloaded(ast_stmt: ast.stmt) -> str | None:
 		return ast_stmt.name
 	return None
 
+def makeOverloadShorter(astFunctionDef: ast.FunctionDef, count: int) -> ast.FunctionDef:
+	overloadShorter: ast.FunctionDef = deepcopy(astFunctionDef)
+	overloadShorter.args.vararg = None
+	del overloadShorter.args.posonlyargs[-count:]
+	return overloadShorter
+
+def mergeArities(boxOfOverloads: list[ast.stmt]) -> list[ast.stmt]:
+	"""Merge overloads that spell each number of positional arguments, up to a variadic overload, into one definition.
+
+	(AI generated docstring)
+
+	The definition accepts exactly the calls that the overloads accept. Other overloads return unchanged.
+	"""
+	*boxOfShorter, longest = boxOfOverloads
+	if not (boxOfShorter and Be.FunctionDef(longest) and longest.args.vararg):
+		return boxOfOverloads
+	if list(map(dump, boxOfShorter)) != list(map(dump, map(makeOverloadShorter, repeat(longest), range(len(boxOfShorter), 0, -1)))):
+		return boxOfOverloads
+	merged: ast.FunctionDef = makeOverloadShorter(longest, len(boxOfShorter))
+	merged.args.vararg = longest.args.vararg
+	merged.decorator_list = []
+	return [merged]
+
 def addImplementation(groupOverloads: tuple[str | None, Iterator[ast.stmt]]) -> list[ast.stmt]:
 	nameOverloaded, boxOf_stmt = groupOverloads
 	if nameOverloaded is None:
 		return list(boxOf_stmt)
-	return [*unique_everseen(boxOf_stmt, key=dump)
+	boxOfOverloads: list[ast.stmt] = mergeArities(list(unique_everseen(boxOf_stmt, key=dump)))
+	if not any(map(getNameOverloaded, boxOfOverloads)):
+		return boxOfOverloads
+	return [*boxOfOverloads
 		, Make.FunctionDef(nameOverloaded, Make.arguments(vararg=Make.arg('args'), kwarg=Make.arg('kwargs')), [Make.Expr(astConstantEllipsis)])]
 
 def addImplementations(boxOf_stmt: Iterable[ast.stmt]) -> list[ast.stmt]:
@@ -189,6 +217,15 @@ def makeFunctionDefClinic(name: str, source: str) -> ast.FunctionDef:
 	parameters: str = ', '.join(re.findall(r'^ {4}(\S.*)$', re.sub(r' as \w+', '', clinic), re.MULTILINE))
 	return raiseIfNone(NodeTourist(Be.FunctionDef, Then.extractIt).captureLastMatch(makeSignatureStubs(ast.parse(f'def {name}({parameters}): ...'))))
 
+def makeFunctionDefsDocumentation(name: str, source: str) -> list[ast.stmt]:
+	"""Convert the signatures of the class `name` from the reStructuredText of Python's documentation to function definitions.
+
+	(AI generated docstring)
+	"""
+	directive: str = source.partition(f'\n.. class:: {name}(')[2].partition('\n\n')[0]
+	return makeSignatureStubs(ast.parse('\n'.join(map(f'@overload\ndef {name}({{}}): ...'.format
+		, re.findall(rf'^ *{name}\((.*)\)$', f'{name}({directive}', re.MULTILINE))))).body[2:]
+
 def readSourceCPython(pathFilename: str) -> str:
 	with urlopen(f'https://raw.githubusercontent.com/python/cpython/v{python_version()}/{pathFilename}') as response:
 		return response.read().decode()
@@ -198,13 +235,15 @@ def getNamesUnbranched(astModule: ast.Module) -> list[str]:
 	NodeTourist(Be.If, NodeTourist(Be.FunctionDef, compose(boxOfNamesBranched.append, DOT.name)).visit).visit(astModule)
 	return list(filterfalse(boxOfNamesBranched.__contains__, unique_everseen(map(DOT.name, filter(Be.FunctionDef, astModule.body)))))
 
-def getFunctionDefPython(identifierModule: str, name: str) -> ast.FunctionDef | None:
+def getFunctionDefsPython(identifierModule: str, name: str) -> list[ast.stmt]:
+	if name in lookupDocumentation:
+		return makeFunctionDefsDocumentation(name, readSourceCPython(lookupDocumentation[name]))
 	if name in lookupArgumentClinic:
-		return makeFunctionDefClinic(name, readSourceCPython(lookupArgumentClinic[name]))
+		return [makeFunctionDefClinic(name, readSourceCPython(lookupArgumentClinic[name]))]
 	sigspec: Signature | None = getSignaturePython(getattr(import_module(identifierModule), name, None))
 	if sigspec is None:
-		return None
-	return makeFunctionDef(name, sigspec)
+		return []
+	return [makeFunctionDef(name, sigspec)]
 
 def makeSignatureStubsTypeshed(identifierModule: str) -> ast.Module:
 	"""Make the stubs of a standard module from Python's own signatures, and from typeshed where Python has none.
@@ -215,8 +254,8 @@ def makeSignatureStubsTypeshed(identifierModule: str) -> ast.Module:
 	without a `sys.version_info` branch, so a callable with a branch keeps typeshed's signatures.
 	"""
 	astModule: ast.Module = makeSignatureStubs(parsePathFilename2astModule(raiseIfNone(finder.get_stub_file(identifierModule))))
-	boxOfFunctionDef: list[ast.FunctionDef] = list(filter(None, map(getFunctionDefPython, repeat(identifierModule), getNamesUnbranched(astModule))))
-	NodeChanger(Be.FunctionDef.nameIs(set(map(DOT.name, boxOfFunctionDef)).__contains__), Then.removeIt).visit(astModule)
+	boxOfFunctionDef: list[ast.stmt] = list(chain.from_iterable(map(getFunctionDefsPython, repeat(identifierModule), getNamesUnbranched(astModule))))
+	NodeChanger(Be.FunctionDef.nameIs(set(map(DOT.name, filter(Be.FunctionDef, boxOfFunctionDef))).__contains__), Then.removeIt).visit(astModule)
 	astModule.body.extend(boxOfFunctionDef)
 	return astModule
 

@@ -42,7 +42,7 @@ and adds the tools for building and development.
 | `src/humpyToolz/_beDRY.py` | Membership and ordering predicates, sequence filtering, and mapping utilities |
 | `src/humpyToolz/_signatures.py` | The signature checks that `curry` and `memoize` use |
 | `src/humpyToolz/_signatureStubs/` | Generated call signatures of `builtins`, `functools`, `itertools`, and the package's compiled classes |
-| `factory/signatureStubs.py` | Writes `_signatureStubs` from Python's own signatures, CPython's source, typeshed, and the package's `*.pyx` sources |
+| `factory/signatureStubs.py` | Writes `_signatureStubs` from Python's own signatures, CPython's source and documentation, typeshed, and the package's `*.pyx` sources |
 | `tests/` | Checkout and installed-wheel tests |
 
 After a Cython source change, regenerate the C files and rebuild the extensions.

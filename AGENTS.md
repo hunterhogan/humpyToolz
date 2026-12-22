@@ -28,9 +28,12 @@ Read [README.md](README.md) first. It covers the package, tests, CI, and release
   - for a compiled class, the `__cinit__` in the `*.pyx` source, which Cython's parser reads;
   - for a name in `lookupArgumentClinic`, the Argument Clinic input in CPython's C source, downloaded from GitHub. Add a
     name only when typeshed is wrong. Argument Clinic is wrong for `int`: it makes `int(base=2)` valid;
+  - for a name in `lookupDocumentation`, the signatures in the reStructuredText source of Python's documentation,
+    downloaded from GitHub. Add a name only when typeshed and Argument Clinic are both wrong. `int` is there because
+    typeshed requires `base` in the overload that accepts it;
   - for a callable that typeshed defines without a `sys.version_info` branch, the `inspect.signature` of the interpreter
     that runs the generator;
-  - for the rest, typeshed.
+  - for the rest, typeshed. The generator merges overloads that only spell each number of arguments, such as those of `map`.
 - Regenerate `_signatureStubs` with Python 3.14, which CI uses to check it, after a change to the `__cinit__` of a compiled
   class: `python factory/signatureStubs.py`.
 - `curry` computes `_has_unknown_args` once, the first time a call raises `TypeError`, because a callable with several

@@ -134,6 +134,32 @@ else:
 	def batched(iterable, n): ...
 	def batched(*args, **kwargs): ...
 """, id='overloadsImplementedInBranches'),
+	pytest.param("""
+@overload
+def map(func: object, iterable: object, /, *, strict: bool = False) -> object: ...
+@overload
+def map(func: object, iterable: object, iter2: object, /, *, strict: bool = False) -> object: ...
+@overload
+def map(func: object, iterable: object, iter2: object, iter3: object, /, *iterables: object, strict: bool = False) -> object: ...
+""", """
+import sys
+import typing
+def map(func, iterable, /, *iterables, strict=...): ...
+""", id='overloadsArities'),
+	pytest.param("""
+@overload
+def map(func: object, /) -> object: ...
+@overload
+def map(func: object, iterable: object, iter2: object, /, *iterables: object) -> object: ...
+""", """
+import sys
+import typing
+@typing.overload
+def map(func, /): ...
+@typing.overload
+def map(func, iterable, iter2, /, *iterables): ...
+def map(*args, **kwargs): ...
+""", id='overloadsArityOmitted'),
 ))
 def test_makeSignatureStubs(source: str, expected: str) -> None:
 	astModule: ast.Module = signatureStubs.makeSignatureStubs(ast.parse(source))
@@ -226,3 +252,23 @@ int.__new__ as long_new
 def test_makeFunctionDefClinic(name: str, source: str, expected: str) -> None:
 	assertEqualTo(ast.unparse(ast.fix_missing_locations(signatureStubs.makeFunctionDefClinic(name, source))), ast.unparse(ast.parse(expected))
 		, signatureStubs.makeFunctionDefClinic.__name__, name, source)
+
+def test_makeFunctionDefsDocumentation() -> None:
+	source: str = """
+.. class:: int(number=0, /)
+           int(string, /, base=10)
+
+   Return an integer object, such as::
+
+      int(13)
+"""
+	expected: str = """
+@typing.overload
+def int(number=..., /): ...
+@typing.overload
+def int(string, /, base=...): ...
+def int(*args, **kwargs): ...
+"""
+	astModule: ast.Module = ast.Module(signatureStubs.makeFunctionDefsDocumentation('int', source), [])
+	assertEqualTo(ast.unparse(ast.fix_missing_locations(astModule)), ast.unparse(ast.parse(expected))
+		, signatureStubs.makeFunctionDefsDocumentation.__name__, 'int', source)
