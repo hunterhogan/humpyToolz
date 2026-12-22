@@ -12,19 +12,19 @@ cdef class interleave:
 
 cpdef object isiterable(object x)
 
-cpdef object take(Py_ssize_t n, object seq)
+cpdef object take(object n, object seq)
 
 cpdef object tail(object n, object seq)
 
-cpdef object drop(Py_ssize_t n, object seq)
+cpdef object drop(object n, object seq)
 
-cpdef object take_nth(Py_ssize_t n, object seq)
+cpdef object take_nth(object n, object seq)
 
 cpdef object first(object seq)
 
 cpdef object second(object seq)
 
-cpdef object nth(Py_ssize_t n, object seq)
+cpdef object nth(object n, object seq)
 
 cpdef object last(object seq)
 
@@ -161,7 +161,7 @@ cpdef object topk(object k, object seq, object key=*)
 
 cpdef object peek(object seq)
 
-cpdef object peekn(Py_ssize_t n, object seq)
+cpdef object peekn(object n, object seq)
 
 cdef class random_sample:
 	cdef object iter_seq
