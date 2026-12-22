@@ -221,10 +221,7 @@ cdef class curry:
 						https://toolz.readthedocs.io/en/latest/curry.html
 	"""
 
-	def __cinit__(self, *args, **kwargs):
-		if not args:
-			raise TypeError('__init__() takes at least 2 arguments (1 given)')
-		func, args = args[0], args[1:]
+	def __cinit__(self, func, /, *args, **kwargs):
 		if not PyCallable_Check(func):
 			raise TypeError("Input must be callable")
 

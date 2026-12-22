@@ -20,15 +20,19 @@ Read [README.md](README.md) first. It covers the package, tests, CI, and release
 
 ## Runtime contracts
 
-- `src/humpyToolz/_signatures.py` answers the signature questions of `curry` and `memoize`. It reads the signatures of
-  the callables of `builtins`, `functools`, and `itertools`, and of the package's compiled classes, such as
-  `accumulate`, from `src/humpyToolz/_signatureStubs`, and asks `inspect.signature` about every other callable.
-  Cython embeds no signature in a compiled class, so the package's compiled functions need no stub.
-- `factory/signatureStubs.py` generates `_signatureStubs` with astToolkit from typeshed and the package's `*.pyi`
-  stubs. Do not edit the generated modules. Regenerate them with Python 3.14 or later after a change to a stub or to a
-  compiled class: `python factory/signatureStubs.py`.
-- When the overloads of a stub answer differently from Python, as for `str`, `zip_longest`, and `excepts`, put the
-  signature that Python accepts in `lookupSignaturesPython` in the generator.
+- `src/humpyToolz/_signatures.py` answers the signature questions of `curry` and `memoize`. It asks `inspect.signature`
+  first. Python has no signature for some callables of `builtins`, `functools`, and `itertools`, and Cython embeds none in
+  a compiled class such as `accumulate`, so for those it reads `src/humpyToolz/_signatureStubs`.
+- `factory/signatureStubs.py` generates `_signatureStubs`. Do not edit the generated modules, and do not write a signature
+  by hand in the generator: when a source is wrong, use a more authoritative source (Hunter). Its sources are, in order:
+  - for a compiled class, the `__cinit__` in the `*.pyx` source, which Cython's parser reads;
+  - for a name in `lookupArgumentClinic`, the Argument Clinic input in CPython's C source, downloaded from GitHub. Add a
+    name only when typeshed is wrong. Argument Clinic is wrong for `int`: it makes `int(base=2)` valid;
+  - for a callable that typeshed defines without a `sys.version_info` branch, the `inspect.signature` of the interpreter
+    that runs the generator;
+  - for the rest, typeshed.
+- Regenerate `_signatureStubs` with Python 3.14, which CI uses to check it, after a change to the `__cinit__` of a compiled
+  class: `python factory/signatureStubs.py`.
 - `curry` computes `_has_unknown_args` once, the first time a call raises `TypeError`, because a callable with several
   signatures has no single `_sigspec` to remember.
 - `src/humpyToolz/__init__.py` wraps `flip` and `memoize` in `curry` and re-exports them, but keeps static imports
@@ -79,8 +83,8 @@ CI checks `tests/typeAssertions_*.py` with ty and pyrefly. To add a permanent as
 - `pytest` runs the root `tests` directory. The release workflow copies that directory into a temporary
   workspace and runs it against each installed wheel.
 - `tests/test_signatureStubs.py` needs astToolkit from the `development` group and Python 3.14 or later, and skips
-  without them. The `signature-stubs` job in CI runs it. It fails when a stub changed, or when a newer
-  `typeshed_client` has other signatures: run `python factory/signatureStubs.py`.
+  without them. The `signature-stubs` job in CI runs it. It fails when a `__cinit__` changed, or when a
+  newer `typeshed_client` or Python 3.14 has other signatures: run `python factory/signatureStubs.py`.
 - When you compare a compiled function with `toolz`, probe sliceable inputs and iterators separately: a compiled
   function can take a separate path for sliceable inputs, as `tail` does
   ([#160](https://github.com/hunterhogan/Z0Z_tools/issues/160)).

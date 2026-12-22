@@ -14,14 +14,15 @@ from typing import TYPE_CHECKING
 import ast
 import importlib.resources
 import pytest
+import sys
 
 if TYPE_CHECKING:
-	from collections.abc import Callable
 	from pathlib import Path
 
 pytest.importorskip('astToolkit', reason='astToolkit requires Python 3.14 or later and the `development` dependency group.')
 signatureStubs = pytest.importorskip('factory.signatureStubs', reason='Only a checkout has `factory`.')
 
+@pytest.mark.skipif(sys.version_info[:2] != (3, 14), reason='Python 3.14 generates the checked-in modules; another version can name positional-only parameters differently.')
 def test_writeSignatureStubs(pathPackageStubs: Path) -> None:
 	signatureStubs.writeSignatureStubs()
 	comparison: dircmp[str] = dircmp(str(importlib.resources.files('humpyToolz._signatureStubs')), str(pathPackageStubs / '_signatureStubs')
@@ -29,13 +30,13 @@ def test_writeSignatureStubs(pathPackageStubs: Path) -> None:
 	assertEqualTo((comparison.left_only, comparison.right_only, comparison.diff_files, comparison.funny_files), ([], [], [], [])
 		, signatureStubs.writeSignatureStubs.__name__)
 
-@pytest.mark.parametrize('source, isIdentifierKept, expected', (
+@pytest.mark.parametrize('source, expected', (
 	pytest.param("""
 if sys.version_info >= (3, 15):
 	def frozendict(map: object, /) -> None: ...
 else:
 	def bin(number: int, /) -> str: ...
-""", str.isidentifier, """
+""", """
 import sys
 import typing
 if sys.version_info >= (3, 15):
@@ -49,7 +50,7 @@ if sys.version_info >= (3, 14):
 	sentinel: Placeholder
 else:
 	def reduce(function: object, iterable: object) -> object: ...
-""", str.isidentifier, """
+""", """
 import sys
 import typing
 if sys.version_info >= (3, 14):
@@ -60,21 +61,10 @@ else:
 	pytest.param("""
 if sys.version_info >= (3, 14):
 	from types import GenericAlias
-""", str.isidentifier, """
+""", """
 import sys
 import typing
 """, id='branchesWithoutSignature'),
-	pytest.param("""
-from collections.abc import Callable
-class partitionby[T]:
-	def __new__(cls, func: Callable[[T], object], seq: list[T]) -> partitionby[T]: ...
-	def __next__(self) -> tuple[T, ...]: ...
-def countby[T](key: Callable[[T], object], seq: list[T] = []) -> dict[object, int]: ...
-""", ('partitionby',).__contains__, """
-import sys
-import typing
-def partitionby(func, seq): ...
-""", id='identifiersKept'),
 	pytest.param("""
 @overload
 def getattr(o: object, name: str, default: None, /) -> object | None: ...
@@ -82,7 +72,7 @@ def getattr(o: object, name: str, default: None, /) -> object | None: ...
 def getattr(o: object, name: str, default: bool, /) -> object | bool: ...
 @overload
 def getattr(o: object, name: str, /) -> object: ...
-""", str.isidentifier, """
+""", """
 import sys
 import typing
 @typing.overload
@@ -103,7 +93,7 @@ def next(i: object, default: object = 13, /) -> object: ...
 def len(obj: object, /) -> int: ...
 @typing.overload
 def vars(object: type, /) -> object: ...
-""", str.isidentifier, """
+""", """
 import sys
 import typing
 @typing.overload
@@ -130,7 +120,7 @@ if sys.version_info >= (3, 13):
 else:
 	@overload
 	def batched(iterable: object, n: int) -> object: ...
-""", str.isidentifier, """
+""", """
 import sys
 import typing
 if sys.version_info >= (3, 13):
@@ -145,9 +135,9 @@ else:
 	def batched(*args, **kwargs): ...
 """, id='overloadsImplementedInBranches'),
 ))
-def test_makeSignatureStubs(source: str, isIdentifierKept: Callable[[str], bool], expected: str) -> None:
-	astModule: ast.Module = signatureStubs.makeSignatureStubs(ast.parse(source), isIdentifierKept)
-	assertEqualTo(ast.unparse(ast.fix_missing_locations(astModule)), ast.unparse(ast.parse(expected)), signatureStubs.makeSignatureStubs.__name__, source, isIdentifierKept)
+def test_makeSignatureStubs(source: str, expected: str) -> None:
+	astModule: ast.Module = signatureStubs.makeSignatureStubs(ast.parse(source))
+	assertEqualTo(ast.unparse(ast.fix_missing_locations(astModule)), ast.unparse(ast.parse(expected)), signatureStubs.makeSignatureStubs.__name__, source)
 
 @pytest.mark.parametrize('source, expected', (
 	pytest.param("""
@@ -189,11 +179,50 @@ def test_makeConstructorStub(source: str, expected: str) -> None:
 	astModule: ast.Module = ast.Module(signatureStubs.makeConstructorStub(astClassDef), [])
 	assertEqualTo(ast.unparse(ast.fix_missing_locations(astModule)), ast.unparse(ast.parse(expected)), signatureStubs.makeConstructorStub.__name__, source)
 
-@pytest.mark.parametrize('identifierModule, identifier, expected', (
-	pytest.param('humpyToolz.recipes', 'partitionby', True, id='recipes-partitionby'),
-	pytest.param('humpyToolz.recipes', 'countby', False, id='recipes-countby'),
-	pytest.param('humpyToolz.functoolz', 'curry', True, id='functoolz-curry'),
-	pytest.param('humpyToolz.functoolz', 'compose', False, id='functoolz-compose'),
+@pytest.mark.parametrize('source, expected', (
+	pytest.param("""
+cdef class excepts:
+	def __cinit__(self, exc, func, handler=None): ...
+	def __call__(self, x): ...
+""", 'def excepts(exc, func, handler=...): ...', id='default'),
+	pytest.param("""
+cdef class random_sample:
+	def __cinit__(self, object prob, list seq not None, *, random_state, object state=None): ...
+""", 'def random_sample(prob, seq, *, random_state, state=...): ...', id='keywordOnly'),
+	pytest.param("""
+cdef class curry:
+	def __cinit__(self, func, /, *args, **kwargs): ...
+""", 'def curry(func, /, *args, **kwargs): ...', id='variadic'),
+	pytest.param("""
+cdef class _pluck_index:
+	def __cinit__(self, ind): ...
+def countby(key, seq): ...
+""", '', id='identifiersOmitted'),
 ))
-def test_getIdentifiersClass(identifierModule: str, identifier: str, expected: bool) -> None:
-	assertEqualTo(identifier in signatureStubs.getIdentifiersClass(identifierModule), expected, signatureStubs.getIdentifiersClass.__name__, identifierModule)
+def test_makeSignatureStubsCython(source: str, expected: str) -> None:
+	astModule: ast.Module = signatureStubs.makeSignatureStubsCython(source)
+	assertEqualTo(ast.unparse(ast.fix_missing_locations(astModule)), ast.unparse(ast.parse(expected)), signatureStubs.makeSignatureStubsCython.__name__, source)
+
+@pytest.mark.parametrize('name, source, expected', (
+	pytest.param('str', """
+/*[clinic input]
+@classmethod
+str.__new__ as unicode_new
+
+    object as x: object = NULL
+    encoding: str = NULL
+
+Create a string.
+[clinic start generated code]*/
+""", 'def str(object=..., encoding=...): ...', id='str'),
+	pytest.param('int', """
+int.__new__ as long_new
+    x: object(c_default="NULL") = 0
+    /
+    base as obase: object(c_default="NULL") = 10
+[clinic start generated code]*/
+""", 'def int(x=..., /, base=...): ...', id='int'),
+))
+def test_makeFunctionDefClinic(name: str, source: str, expected: str) -> None:
+	assertEqualTo(ast.unparse(ast.fix_missing_locations(signatureStubs.makeFunctionDefClinic(name, source))), ast.unparse(ast.parse(expected))
+		, signatureStubs.makeFunctionDefClinic.__name__, name, source)

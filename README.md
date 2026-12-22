@@ -42,7 +42,7 @@ and adds the tools for building and development.
 | `src/humpyToolz/_beDRY.py` | Membership and ordering predicates, sequence filtering, and mapping utilities |
 | `src/humpyToolz/_signatures.py` | The signature checks that `curry` and `memoize` use |
 | `src/humpyToolz/_signatureStubs/` | Generated call signatures of `builtins`, `functools`, `itertools`, and the package's compiled classes |
-| `factory/signatureStubs.py` | Writes `_signatureStubs` from typeshed and the package's `*.pyi` stubs |
+| `factory/signatureStubs.py` | Writes `_signatureStubs` from Python's own signatures, CPython's source, typeshed, and the package's `*.pyx` sources |
 | `tests/` | Checkout and installed-wheel tests |
 
 After a Cython source change, regenerate the C files and rebuild the extensions.
@@ -53,8 +53,8 @@ pip install -e . --group development
 pytest
 ```
 
-After a change to a `*.pyi` stub or a compiled class, or to update typeshed, regenerate the call signatures. The
-generator uses astToolkit, which requires Python 3.14 or later.
+After a change to the `__cinit__` of a compiled class, or to update typeshed, regenerate the call signatures. The
+generator uses astToolkit, and CI checks its output with Python 3.14.
 
 ```bash
 python factory/signatureStubs.py

@@ -1,14 +1,4 @@
-from __future__ import annotations
-
-import typing
-
-@typing.overload
 def accumulate(binop, seq, initial=...): ...
-
-@typing.overload
-def accumulate(binop, seq, initial): ...
-
-def accumulate(*args, **kwargs): ...
 
 def interleave(seqs): ...
 

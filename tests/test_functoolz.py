@@ -303,7 +303,7 @@ def test_curryBindCall() -> None:
 
 # Reference: upstream toolz's test suite: a genuine `TypeError` from complete arguments propagates instead of currying.
 @pytest.mark.parametrize('args, expected, match', (
-	pytest.param((), TypeError, 'takes at least 2 arguments', id='funcAbsent'),
+	pytest.param((), TypeError, 'takes at least 1 positional argument', id='funcAbsent'),
 	pytest.param((1,), TypeError, 'Input must be callable', id='funcNotCallable'),
 ))
 def test_curryError(args: tuple[Any, ...], expected: type[Exception], match: str) -> None:
