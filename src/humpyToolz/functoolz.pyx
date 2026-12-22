@@ -507,13 +507,17 @@ cdef class _memoize:
 		cdef object key
 		if self.key is not None:
 			key = self.key(args, kwargs)
-		elif kwargs or self.may_have_kwargs:
+		elif self.may_have_kwargs:
 			key = (args or None,
 				   PyFrozenSet_New(kwargs.items()) if kwargs else None)
-		elif self.is_unary:
+		elif kwargs:
+			key = (_memoize, args, PyFrozenSet_New(kwargs.items()))
+		elif not self.is_unary:
+			key = args
+		elif len(args) == 1:
 			key = args[0]
 		else:
-			key = args
+			return PyObject_Call(self.func, args, kwargs)
 
 		if key in self.cache:
 			return self.cache[key]
