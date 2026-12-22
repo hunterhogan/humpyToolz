@@ -1,14 +1,22 @@
 """Expected values and exceptions come from the targets' docstrings unless a comment names another basis."""
 from __future__ import annotations
 
+from cProfile import Profile
 from functools import partial
+from humpyToolz._signatures import has_varargs
 from humpyToolz.functoolz import (
-	apply, complement, compose, compose_left, curry, do, excepts, flip, identity, juxt, memoize, pipe, return_none, thread_first, thread_last)
+	apply, complement, Compose, compose, compose_left, curry, do, excepts, flip, identity, juxt, memoize, pipe, return_none, thread_first,
+	thread_last)
+from humpyToolz.itertoolz import interleave
 from hypothesis import given, strategies
-from operator import add, itemgetter, mul, neg
+from inspect import Parameter, Signature, signature
+from operator import add, attrgetter, itemgetter, mul, neg
 from tests import assertEqualTo, messageTestFailure
 from tests.dataSamples.callables import addCurried, isEven, keyIgnoresKeywords, scaleSum
 from typing import TYPE_CHECKING
+import builtins
+import humpyToolz.curried
+import itertools
 import pickle
 import pytest
 
@@ -109,6 +117,37 @@ def test_composeMetadata(funcs: tuple[Callable[..., Any], ...], attribute: str, 
 def test_composeEquality() -> None:
 	assertEqualTo((compose(str, abs) == compose_left(abs, str), hash(compose(str, abs)) == hash(compose_left(abs, str)), compose(str, abs) == compose(abs, str))
 		, (True, True, False), compose.__name__, str, abs)
+
+@pytest.mark.parametrize('funcs, args, first, funcsThen, expected', (
+	pytest.param((str, neg, add), (3, 5), add, (neg, str), '-8', id='str-neg-add'),
+	pytest.param((neg,), (13,), neg, (), -13, id='neg'),
+))
+def test_ComposeConstructor(funcs: tuple[Callable[..., Any], ...], args: tuple[Any, ...], first: Callable[..., Any], funcsThen: tuple[Callable[..., Any], ...], expected: Any) -> None:
+	composition: Compose = Compose(*funcs)
+	assertEqualTo((composition.first, composition.funcs), (first, funcsThen), Compose.__qualname__, *funcs)
+	assertEqualTo(composition(*args), expected, Compose.__qualname__, *funcs)
+
+@pytest.mark.parametrize('protocol', (0, 1, 2, 3, 4, 5))
+@pytest.mark.parametrize('funcs', (
+	pytest.param((str, neg, add), id='str-neg-add'),
+	pytest.param((neg,), id='neg'),
+))
+def test_ComposePickle(funcs: tuple[Callable[..., Any], ...], protocol: int) -> None:
+	composition: Any = pickle.loads(pickle.dumps(Compose(*funcs), protocol))
+	assert type(composition) is Compose, messageTestFailure(type(composition), Compose, 'pickle.loads(pickle.dumps(...))', Compose(*funcs), protocol)
+	assertEqualTo((composition.first, composition.funcs), (funcs[-1], funcs[-2::-1]), 'pickle.loads(pickle.dumps(...))', Compose(*funcs), protocol)
+
+@pytest.mark.parametrize('funcs, expected', (
+	pytest.param((isEven, scaleSum), Signature((parametersScaleSum := [
+		Parameter('x', Parameter.POSITIONAL_OR_KEYWORD, annotation='int'), Parameter('y', Parameter.POSITIONAL_OR_KEYWORD, annotation='int')
+		, Parameter('a', Parameter.POSITIONAL_OR_KEYWORD, default=10, annotation='int')]), return_annotation='bool'), id='isEven-scaleSum'),
+	pytest.param((isEven, neg, scaleSum), Signature(parametersScaleSum, return_annotation='bool'), id='isEven-neg-scaleSum'),
+	pytest.param((neg, scaleSum), Signature(parametersScaleSum), id='neg-scaleSum'),
+	pytest.param((scaleSum,), Signature(parametersScaleSum, return_annotation='int'), id='scaleSum'
+		, marks=pytest.mark.xfail(strict=True, reason='`Compose.__signature__` reads `funcs[-1]`, which is empty when `Compose` has one callable.')),
+))
+def test_ComposeSignature(funcs: tuple[Callable[..., Any], ...], expected: Signature) -> None:
+	assertEqualTo(signature(Compose(*funcs)), expected, Compose.__qualname__, *funcs)
 
 @pytest.mark.parametrize('x, expected', (pytest.param(2, False, id='2'), pytest.param(3, True, id='3')))
 def test_complement(x: int, expected: bool) -> None:
@@ -265,6 +304,73 @@ def test_curryBindCall() -> None:
 def test_curryError(args: tuple[Any, ...], expected: type[Exception], match: str) -> None:
 	with pytest.raises(expected, match=match):
 		curry(*args)
+
+@pytest.mark.parametrize('func, args, kwargs', (
+	pytest.param(humpyToolz.curried.accumulate, (add,), {}, id='accumulate-add'),
+	pytest.param(humpyToolz.curried.accumulate, (), {'initial': 13}, id='accumulate-initial'),
+	pytest.param(humpyToolz.curried.excepts, (ValueError,), {}, id='excepts-ValueError'),
+	pytest.param(humpyToolz.curried.excepts, (ValueError,), {'handler': return_none}, id='excepts-ValueError-handler'),
+	pytest.param(humpyToolz.curried.random_sample, (0.1,), {}, id='random_sample-fraction1Tenth'),
+	pytest.param(humpyToolz.curried.random_sample, (0.1,), {'random_state': 2016}, id='random_sample-fraction1Tenth-seed2016'),
+	pytest.param(humpyToolz.curried.partitionby, (isEven,), {}, id='partitionby-isEven'),
+	pytest.param(humpyToolz.curried.map, (neg,), {}, id='map-neg'),
+	pytest.param(humpyToolz.curried.partial, (), {}, id='partial'),
+	pytest.param(humpyToolz.curried.partial, (), {'a': 13}, id='partial-a'),
+	pytest.param(curry(complement), (), {}, id='complement'),
+	pytest.param(curry(interleave), (), {}, id='interleave'),
+	pytest.param(curry(curry), (), {}, id='curry'),
+	pytest.param(curry(getattr), ('N',), {}, id='getattr-N'),
+	pytest.param(curry(iter), (), {}, id='iter'),
+	pytest.param(curry(next), (), {}, id='next'),
+	pytest.param(curry(anext), (), {}, id='anext'),
+	pytest.param(curry(bytes), (), {'encoding': 'utf8'}, id='bytes-encoding'),
+	pytest.param(curry(bytearray), (), {'encoding': 'utf8'}, id='bytearray-encoding'),
+	pytest.param(curry(type), ('N', ()), {}, id='type-N-basesEmpty'),
+	pytest.param(curry(slice), (), {}, id='slice'),
+	pytest.param(curry(builtins.__build_class__), (isEven,), {}, id='buildClass-isEven'),
+	pytest.param(curry(filter), (isEven,), {}, id='filter-isEven'),
+	pytest.param(curry(classmethod), (), {}, id='classmethod'),
+	pytest.param(curry(staticmethod), (), {}, id='staticmethod'),
+	pytest.param(curry(itertools.islice), ('NESW',), {}, id='islice-compass'),
+	pytest.param(curry(itertools.repeat), (), {'times': 3}, id='repeat-times3'),
+))
+def test_curryIncomplete(func: curry[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any]) -> None:
+	curried: Any = func(*args, **kwargs)
+	assert isinstance(curried, curry), messageTestFailure(type(curried), curry, curry.__name__, func, *args, **kwargs)
+	assertEqualTo((curried.func, curried.args, curried.keywords), (func.func, args, kwargs), curry.__name__, func, *args, **kwargs)
+
+@pytest.mark.parametrize('func, args, kwargs, match', (
+	pytest.param(humpyToolz.curried.accumulate, (add, [2], 3, 5), {}, 'at most 3 positional arguments', id='accumulateFour'),
+	pytest.param(humpyToolz.curried.accumulate, (add,), {'x': 13}, "unexpected keyword argument 'x'", id='accumulate-x'),
+	pytest.param(humpyToolz.curried.accumulate, (add, None), {}, "'NoneType' object is not iterable", id='accumulate-seqNone'),
+	pytest.param(humpyToolz.curried.excepts, (ValueError, int, return_none, 13), {}, 'at most 3 positional arguments', id='exceptsFour'),
+	pytest.param(humpyToolz.curried.random_sample, (0.1, [2], 2016, 13), {}, 'at most 3 positional arguments', id='random_sampleFour'),
+	pytest.param(humpyToolz.curried.partitionby, (isEven, [2], 13), {}, 'exactly 2 positional arguments', id='partitionbyThree'),
+	pytest.param(humpyToolz.curried.map, (neg,), {'x': 13}, 'keyword argument', id='map-x'),
+	pytest.param(curry(complement), (isEven, 13), {}, 'exactly 1 positional argument', id='complementTwo'),
+	pytest.param(curry(interleave), ([], []), {}, 'exactly 1 positional argument', id='interleaveTwo'),
+	pytest.param(curry(juxt), (), {'x': 13}, "unexpected keyword argument 'x'", id='juxt-x'),
+	pytest.param(curry(Compose), (neg,), {'x': 13}, "unexpected keyword argument 'x'", id='Compose-x'),
+	pytest.param(curry(getattr), ('N', 'E', 'S', 'W'), {}, 'at most 3 arguments', id='getattrFour'),
+	pytest.param(curry(iter), (neg, 2, 3), {}, 'at most 2 arguments', id='iterThree'),
+	pytest.param(curry(next), (13,), {}, "'int' object is not an iterator", id='next-13'),
+	pytest.param(curry(dict), ({}, {}), {}, 'at most 1 argument', id='dictTwo'),  # pyrefly: ignore[no-matching-overload]
+	pytest.param(curry(super), (int, 2, 3), {}, 'at most 2 arguments', id='superThree'),
+	pytest.param(curry(slice), (2, 3, 5, 7), {}, 'at most 3 arguments', id='sliceFour'),
+	pytest.param(curry(zip), ([],), {'x': 13}, 'keyword argument', id='zip-x'),
+	pytest.param(curry(itertools.islice), ([], 2, 3, 5, 7), {}, 'at most 4 arguments', id='isliceFive'),
+	pytest.param(curry(itertools.repeat), (2, 3, 5), {}, 'at most 2 arguments', id='repeatThree'),
+))
+def test_curryArgumentsError(func: curry[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any], match: str) -> None:
+	with pytest.raises(TypeError, match=match):
+		func(*args, **kwargs)
+
+def test_curryUnknownArgsOnce() -> None:
+	curried: curry[..., Any] = curry(map)
+	profile: Profile = Profile()
+	profile.runcall(curried)
+	profile.runcall(curried, neg)
+	assertEqualTo(dict(map(attrgetter('code', 'callcount'), profile.getstats()))[has_varargs.__code__], 1, has_varargs.__name__, map)
 
 def test_curryCallError() -> None:
 	with pytest.raises(TypeError, match='unsupported operand'):

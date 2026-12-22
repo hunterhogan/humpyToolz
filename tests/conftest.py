@@ -1,20 +1,29 @@
-"""Hooks that name the compiled modules under test, so a stale or unexpected build is visible before anyone reads a failure as a defect."""
+"""Hooks that name the compiled modules under test, and the package directory that the signature generator reads and writes.
+
+(AI generated docstring)
+
+The hooks make a stale or unexpected build visible before anyone reads a failure as a defect.
+"""
 from __future__ import annotations
 
+from collections import deque
 from datetime import datetime
 from functools import partial
 from hunterMakesPy import raiseIfNone
+from itertools import repeat
 from pathlib import Path
+from shutil import copy
 from typing import TYPE_CHECKING
 import humpyToolz.dicttoolz
 import humpyToolz.functoolz
 import humpyToolz.itertoolz
 import humpyToolz.recipes
 import humpyToolz.utils
+import importlib.resources
+import pytest
 
 if TYPE_CHECKING:
 	from types import ModuleType
-	import pytest
 
 boxOfModulesCompiled: tuple[ModuleType, ...] = (
 	humpyToolz.dicttoolz, humpyToolz.functoolz, humpyToolz.itertoolz, humpyToolz.recipes, humpyToolz.utils)
@@ -50,3 +59,13 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, exitstatu
 	if boxOfModulesStale:
 		terminalreporter.write_sep('=', 'compiled modules older than their source: rebuild before reading these results as defects', red=True)
 		terminalreporter.write_line('\n'.join(map(describeModuleCompiled, boxOfModulesStale)))
+
+@pytest.fixture
+def pathPackageStubs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+	"""Return a directory with copies of the package's `*.pyi` stubs, which `factory.signatureStubs` takes for the package.
+
+	(AI generated docstring)
+	"""
+	deque(map(copy, Path(str(importlib.resources.files('humpyToolz'))).glob('*.pyi'), repeat(tmp_path)), 0)
+	monkeypatch.setattr('factory.signatureStubs.packageSettings.pathPackage', tmp_path)
+	return tmp_path

@@ -11,5 +11,5 @@ iterables
 mappings
 	Kinds of mapping for the input of `dicttoolz`, and factories for its result.
 signatures
-	Functions that exist to carry one signature each.
+	Callables that exist to carry one signature each.
 """
