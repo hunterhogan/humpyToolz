@@ -510,11 +510,11 @@ cdef class _memoize:
 		cdef object key
 		if self.key is not None:
 			key = self.key(args, kwargs)
-		elif self.is_unary:
-			key = args[0]
-		elif self.may_have_kwargs:
+		elif kwargs or self.may_have_kwargs:
 			key = (args or None,
 				   PyFrozenSet_New(kwargs.items()) if kwargs else None)
+		elif self.is_unary:
+			key = args[0]
 		else:
 			key = args
 

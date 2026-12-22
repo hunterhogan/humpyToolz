@@ -221,14 +221,18 @@ def test_exceptsName(exc: type[Exception] | tuple[type[Exception], ...], expecte
 
 # Reference: "Use the `cache` keyword to provide a dict-like object as an initial cache": a cached result answers without a
 # call. A unary function keys its cache by its argument; other functions key it by the tuple of arguments, or by `key`.
-@pytest.mark.parametrize('func, cache, key, args, expected', (
-	pytest.param(abs, {-3: 13}, None, (-3,), 13, id='abs-unary'),
-	pytest.param(add, {(1, 2): 13}, None, (1, 2), 13, id='add-tuple'),
-	pytest.param(scaleSum, {(1, 2): 13}, keyIgnoresKeywords, (1, 2), 13, id='scaleSum-keyIgnoresKeywords'),
-	pytest.param(add, {}, None, (1, 2), 3, id='add-cacheEmpty'),
+@pytest.mark.parametrize('func, cache, key, args, kwargs, expected', (
+	pytest.param(abs, {-3: 13}, None, (-3,), {}, 13, id='abs-unary'),
+	pytest.param(add, {(1, 2): 13}, None, (1, 2), {}, 13, id='add-tuple'),
+	pytest.param(scaleSum, {(1, 2): 13}, keyIgnoresKeywords, (1, 2), {}, 13, id='scaleSum-keyIgnoresKeywords'),
+	pytest.param(add, {}, None, (1, 2), {}, 3, id='add-cacheEmpty'),
+	pytest.param(isEven, {}, None, (), {'integer': 3}, False, id='isEven-integer'),
+	pytest.param(addCurried.func, {(): 13}, None, (), {'augend': 9, 'addend': 2}, 11, id='addCurried-augend-addend'),
+	pytest.param(addCurried.func, {(9,): 13}, None, (9,), {'addend': 2}, 11, id='addCurried-9-addend'),
+	pytest.param(addCurried.func, {((9,), frozenset({('addend', 2)})): 13}, None, (9,), {'addend': 2}, 13, id='addCurried-9-addendCached'),
 ))
-def test_memoize(func: Callable[..., Any], cache: dict[Any, Any], key: Callable[..., Any] | None, args: tuple[Any, ...], expected: Any) -> None:
-	assertEqualTo(memoize(func, cache=dict(cache), key=key)(*args), expected, memoize.__name__, func, cache, key)
+def test_memoize(func: Callable[..., Any], cache: dict[Any, Any], key: Callable[..., Any] | None, args: tuple[Any, ...], kwargs: dict[str, Any], expected: Any) -> None:
+	assertEqualTo(memoize(func, cache=dict(cache), key=key)(*args, **kwargs), expected, memoize.__name__, func, cache, key)
 
 # Relation: the first call stores its result in `cache` under the key that the call's arguments determine.
 def test_memoizeStores() -> None:
