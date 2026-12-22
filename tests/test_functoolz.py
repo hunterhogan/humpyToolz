@@ -12,7 +12,7 @@ from hypothesis import given, strategies
 from inspect import Parameter, Signature, signature
 from operator import add, attrgetter, itemgetter, mul, neg
 from tests import assertEqualTo, messageTestFailure
-from tests.dataSamples.callables import addCurried, isEven, keyIgnoresKeywords, pairAccumulated, scaleSum
+from tests.dataSamples.callables import addCurried, isEven, keyIgnoresKeywords, pairAccumulated, scaleSum, TupleCountsWhenCalled
 from tests.dataSamples.signatures import signatureEmpty, signatureXArgs, signatureXDefault1
 from typing import get_type_hints, TYPE_CHECKING
 import builtins
@@ -48,6 +48,7 @@ def test_applyError() -> None:
 @pytest.mark.parametrize('val, forms, expected', (
 	pytest.param(1, (increment, double), 4, id='increment-double'),
 	pytest.param(1, ((add, 4), (pow, 2)), 25, id='add4-pow2'),
+	pytest.param(4, (TupleCountsWhenCalled((add, 4)),), 1, id='TupleCountsWhenCalled'),
 ))
 def test_thread_first(val: Any, forms: tuple[Any, ...], expected: Any) -> None:
 	assertEqualTo(thread_first(val, *forms), expected, thread_first.__name__, val, *forms)
@@ -56,9 +57,20 @@ def test_thread_first(val: Any, forms: tuple[Any, ...], expected: Any) -> None:
 	pytest.param(1, (increment, double), 4, id='increment-double'),
 	pytest.param(1, ((add, 4), (pow, 2)), 32, id='add4-pow2'),
 	pytest.param([1, 2, 3], ((map, increment), (filter, isEven), list), [2, 4], id='mapIncrement-filterIsEven'),
+	pytest.param(4, (TupleCountsWhenCalled((add, 4)),), 1, id='TupleCountsWhenCalled'),
 ))
 def test_thread_last(val: Any, forms: tuple[Any, ...], expected: Any) -> None:
 	assertEqualTo(thread_last(val, *forms), expected, thread_last.__name__, val, *forms)
+
+@pytest.mark.parametrize('function', (thread_first, thread_last))
+@pytest.mark.parametrize('form, match', (
+	pytest.param([pow, 2], "'list' object is not callable", id='listPow2'),
+	pytest.param(5, "'int' object is not callable", id='integer5'),
+	pytest.param(None, "'NoneType' object is not callable", id='None'),
+))
+def test_threadFormError(function: Callable[..., Any], form: Any, match: str) -> None:
+	with pytest.raises(TypeError, match=match):
+		function(1, form)
 
 @pytest.mark.parametrize('funcs, args, expected', (
 	pytest.param((str, increment), (3,), '4', id='str-increment'),

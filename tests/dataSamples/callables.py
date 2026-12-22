@@ -2,6 +2,18 @@
 from __future__ import annotations
 
 from humpyToolz.functoolz import curry
+from typing import Any
+
+class TupleCountsWhenCalled(tuple[Any, ...]):
+	"""Callable `tuple` that returns how many times it holds the argument.
+
+	(AI generated docstring)
+	"""
+
+	__slots__: tuple[()] = ()
+
+	def __call__(self, item: object) -> int:
+		return self.count(item)
 
 def isEven(integer: int) -> bool:
 	"""Return `True` when `integer` is divisible by two."""
