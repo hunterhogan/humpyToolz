@@ -89,6 +89,8 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: pip install -e . ty pyrefly
+      # ty stops if `typings`, which `pyproject.toml` gives to `extra-paths`, is not a folder.
+      - run: mkdir -p typings
       - run: ty check --python "$(which python)" tests/typeAssertions_*.py
       - if: always()
         run: pyrefly check --python-interpreter-path "$(which python)" tests/typeAssertions_*.py
