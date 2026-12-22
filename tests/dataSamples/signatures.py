@@ -1,5 +1,7 @@
-"""Functions that exist to carry one signature each, named by their parameters; every body returns `None`."""
+"""Callables that exist to carry one signature each, named by their parameters; every body returns `None`."""
 from __future__ import annotations
+
+from typing import ClassVar, override
 
 def signatureEmpty() -> None:
 	return None
@@ -39,3 +41,20 @@ def signatureXKeywordOnly(*, x: object) -> None:
 
 def signatureLikePartial(func: object, /, *args: object, **keywords: object) -> None:
 	return None
+
+class CallableXUnhashable:
+	"""Callable with the signature of `signatureX` whose instances have no hash.
+
+	(AI generated docstring)
+	"""
+
+	__hash__: ClassVar[None] = None
+
+	def __call__(self, x: object) -> None:
+		return None
+
+	@override
+	def __repr__(self) -> str:
+		return f'{type(self).__name__}()'
+
+signatureXUnhashable: CallableXUnhashable = CallableXUnhashable()
