@@ -43,12 +43,12 @@ def getSignatures(func: Callable[..., Any], sigspec: Signature | None = None) ->
 	signatureStub: Callable[..., Any] | None = getLookupStubByIdentity().get(id(func))
 	if signatureStub is not None:
 		return getSignaturesStandard(func, signatureStub)
-	if not callable(func):
-		return ()
-	sigspec = getSignaturePython(func)
-	if sigspec is None:
+	try:
+		return (signature(func),)
+	except ValueError:
 		return None
-	return (sigspec,)
+	except TypeError:
+		return ()
 
 def signature_or_spec(func: Callable[..., Any]) -> Signature | None:
 	boxOfSignatures: tuple[Signature, ...] | None = getSignatures(func)
