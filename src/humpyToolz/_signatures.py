@@ -90,7 +90,14 @@ def makeKeywordsBindable(sigspec: Signature, kwargs: Mapping[str, Any]) -> Mappi
 		return dissoc(kwargs, *map(attrgetter('name'), filter(isPositionalOnly, sigspec.parameters.values())))
 	return kwargs
 
+def hasKeywordsBindable(sigspec: Signature, kwargs: Mapping[str, Any]) -> bool:
+	return Parameter.VAR_KEYWORD in getKinds(sigspec) or kwargs.keys().isdisjoint(
+		map(attrgetter('name'), filter(isPositionalOnly, sigspec.parameters.values())))
+
 def bindsArguments(sigspec: Signature, args: tuple[Any, ...], kwargs: Mapping[str, Any]) -> bool:
+	#=SIN= Check before `bind`: from Python 3.12.4, it binds a keyword to a positional-only parameter that follows an omitted one.
+	if not hasKeywordsBindable(sigspec, kwargs):
+		return False
 	try:
 		sigspec.bind(*args, **makeKeywordsBindable(sigspec, kwargs))
 	except TypeError:
@@ -98,6 +105,9 @@ def bindsArguments(sigspec: Signature, args: tuple[Any, ...], kwargs: Mapping[st
 	return True
 
 def bindsArgumentsPartial(sigspec: Signature, args: tuple[Any, ...], kwargs: Mapping[str, Any]) -> bool:
+	#=SIN= Check before `bind_partial`: from Python 3.12.4, it binds a keyword to a positional-only parameter that follows an omitted one.
+	if not hasKeywordsBindable(sigspec, kwargs):
+		return False
 	try:
 		sigspec.bind_partial(*args, **makeKeywordsBindable(sigspec, kwargs))
 	except TypeError:

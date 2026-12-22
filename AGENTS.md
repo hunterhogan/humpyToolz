@@ -27,6 +27,8 @@ Read [README.md](README.md) first. It covers the package, tests, CI, and release
 - `factory/signatureStubs.py` generates `_signatureStubs` with astToolkit from typeshed and the package's `*.pyi`
   stubs. Do not edit the generated modules. Regenerate them with Python 3.14 or later after a change to a stub or to a
   compiled class: `python factory/signatureStubs.py`.
+- When the overloads of a stub answer differently from Python, as for `str`, `zip_longest`, and `excepts`, put the
+  signature that Python accepts in `lookupSignaturesPython` in the generator.
 - `curry` computes `_has_unknown_args` once, the first time a call raises `TypeError`, because a callable with several
   signatures has no single `_sigspec` to remember.
 - `src/humpyToolz/__init__.py` wraps `flip` and `memoize` in `curry` and re-exports them, but keeps static imports

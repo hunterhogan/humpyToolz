@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from astToolkit import Be, dump, Grab, Make, NodeChanger, NodeTourist, Then
+from astToolkit import Be, DOT, dump, Grab, Make, NodeChanger, NodeTourist, Then
 from astToolkit.filesystem import parsePathFilename2astModule, write_astModule
 from hunterMakesPy import PackageSettings, raiseIfNone
-from humpyToolz import complement
+from humpyToolz import complement, compose
 from importlib import import_module
 from itertools import chain, compress, groupby, repeat
 from more_itertools import unique_everseen
@@ -23,6 +23,17 @@ packageSettings: PackageSettings = PackageSettings(identifierPackageFALLBACK='hu
 
 astAttributeOverload: ast.Attribute = Make.Attribute(Make.Name('typing'), 'overload')
 astConstantEllipsis: ast.Constant = Make.Constant(...)
+
+#=SIN= Python's signatures: the overloads in typeshed reject `str(encoding='ascii')` and `zip_longest()`, which Python accepts, and the overloads
+#=SIN= of `excepts` in `functoolz.pyi` cannot give `handler` a default without leaving a type variable unsolved.
+lookupSignaturesPython: dict[str, ast.FunctionDef] = {
+	'str': Make.FunctionDef('str', Make.arguments(list_arg=[Make.arg('object'), Make.arg('encoding'), Make.arg('errors')], defaults=[astConstantEllipsis] * 3)
+		, decorator_list=[astAttributeOverload]),
+	'excepts': Make.FunctionDef('excepts', Make.arguments(list_arg=[Make.arg('exc'), Make.arg('func'), Make.arg('handler')], defaults=[astConstantEllipsis])
+		, decorator_list=[astAttributeOverload]),
+	'zip_longest': Make.FunctionDef('zip_longest', Make.arguments(vararg=Make.arg('iterables'), kwonlyargs=[Make.arg('fillvalue')], kw_defaults=[astConstantEllipsis])
+		, decorator_list=[astAttributeOverload]),
+}
 
 class IfThis(astToolkit.IfThis):
 
@@ -75,6 +86,7 @@ def makeSignatureStubs(astModule: ast.Module, isIdentifierKept: Callable[[str], 
 	NodeChanger(Be.ClassDef, makeConstructorStub).visit(astModule)
 	NodeChanger(Be.AsyncFunctionDef, makeFunctionDefSynchronous).visit(astModule)
 	NodeChanger(Be.FunctionDef.nameIs(complement(isIdentifierKept)), Then.removeIt).visit(astModule)
+	NodeChanger(Be.FunctionDef.nameIs(lookupSignaturesPython.__contains__), compose(lookupSignaturesPython.__getitem__, DOT.name)).visit(astModule)
 	NodeChanger(IfThis.isAnyOf(IfThis.isStatementWithoutSignature, IfThis.isIfWithoutSignature), Then.removeIt).visit(astModule)
 
 	NodeChanger(Be.arg, Grab.annotationAttribute(Then.replaceWith(None))).visit(astModule)

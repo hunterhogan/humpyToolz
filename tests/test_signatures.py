@@ -30,9 +30,6 @@ if TYPE_CHECKING:
 
 reasonMapOverloads: str = 'typeshed spells the arities of `map` as six overloads, which disagree.'
 
-markDefectSignatureBind: pytest.MarkDecorator = pytest.mark.xfail((3, 12, 4) <= sys.version_info, strict=True, reason=(
-	'From Python 3.12.4, `inspect.Signature.bind` binds a keyword to a positional-only parameter that follows an omitted parameter.'))
-
 parametersArguments: tuple[ParameterSet, ...] = (
 	pytest.param(flip.func, (), {}, False, True, id='flipEmpty'),
 	pytest.param(flip.func, (pow,), {}, False, True, id='flipPow'),
@@ -221,7 +218,7 @@ parametersArguments: tuple[ParameterSet, ...] = (
 	pytest.param(slice, (1, 2), {}, True, True, id='slice-1-2'),
 	pytest.param(slice, (1, 2, 3), {}, True, True, id='slice-1-2-3'),
 	pytest.param(slice, (1, 2, 3, 4), {}, False, False, id='slice-1-2-3-4'),
-	pytest.param(slice, (1,), {'step': 2}, False, False, id='slice-1-step', marks=markDefectSignatureBind),
+	pytest.param(slice, (1,), {'step': 2}, False, False, id='slice-1-step'),
 	pytest.param(__build_class__, (), {}, False, True, id='buildClass'),
 	pytest.param(__build_class__, (1,), {}, False, True, id='buildClass-1'),
 	pytest.param(__build_class__, (1, 2), {}, True, True, id='buildClass-1-2'),
@@ -341,6 +338,7 @@ parametersArguments: tuple[ParameterSet, ...] = (
 	pytest.param(curry, (1,), {'x': 2}, True, True, id='curry-1-x'),
 	pytest.param(curry, (), {'func': 1}, False, True, id='curry-func'),
 	pytest.param(curry, (1,), {'func': 2}, True, True, id='curry-1-func'),
+	pytest.param(Compose, (), {}, True, True, id='Compose'),
 	pytest.param(Compose, (1,), {}, True, True, id='Compose-1'),
 	pytest.param(Compose, (1, 2, 3), {}, True, True, id='Compose-1-2-3'),
 	pytest.param(Compose, (1,), {'x': 2}, False, False, id='Compose-1-x'),
@@ -362,10 +360,8 @@ parametersArguments: tuple[ParameterSet, ...] = (
 	pytest.param(functools.partial, (), {'func': 1}, False, True, id='partial-func'),
 	pytest.param(signatureLikePartial, (), {'func': 1}, False, True, id='signatureLikePartial-func'),
 	pytest.param(itertools.islice, (1,), {'stop': 2}, False, False, id='islice-1-stop'),
-	pytest.param(str, (), {'encoding': 1}, True, True, id='str-encoding'
-		, marks=pytest.mark.xfail(strict=True, reason='typeshed requires `object` in the overload of `str` that accepts `encoding`.')),
-	pytest.param(itertools.zip_longest, (), {}, True, True, id='zip_longest'
-		, marks=pytest.mark.xfail(strict=True, reason='typeshed requires one iterable in every overload of `zip_longest`.')),
+	pytest.param(str, (), {'encoding': 1}, True, True, id='str-encoding'),
+	pytest.param(itertools.zip_longest, (), {}, True, True, id='zip_longest'),
 ))
 def test_is_valid_args(func: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any], expected: bool | None, isPartial: bool | None) -> None:
 	assert is_valid_args(func, args, kwargs) is expected, messageTestFailure(is_valid_args(func, args, kwargs), expected, is_valid_args.__name__, func, args, kwargs)
@@ -374,7 +370,7 @@ def test_is_valid_args(func: Callable[..., Any], args: tuple[Any, ...], kwargs: 
 	*parametersArguments,
 	pytest.param(functools.partial, (), {'func': 1}, False, True, id='partial-func'),
 	pytest.param(signatureLikePartial, (), {'func': 1}, False, True, id='signatureLikePartial-func'),
-	pytest.param(itertools.islice, (1,), {'stop': 2}, False, False, id='islice-1-stop', marks=markDefectSignatureBind),
+	pytest.param(itertools.islice, (1,), {'stop': 2}, False, False, id='islice-1-stop'),
 	pytest.param(str, (), {'encoding': 1}, True, True, id='str-encoding'),
 	pytest.param(itertools.zip_longest, (), {}, True, True, id='zip_longest'),
 ))
@@ -398,7 +394,7 @@ def test_is_partial_args(func: Callable[..., Any], args: tuple[Any, ...], kwargs
 	pytest.param(partitionby, 2, id='partitionby'),
 	pytest.param(complement, 1, id='complement'),
 	pytest.param(juxt, None, id='juxt'),
-	pytest.param(excepts, None, id='excepts'),
+	pytest.param(excepts, 2, id='excepts'),
 	pytest.param(curry, None, id='curry'),
 	pytest.param(Compose, 0, id='Compose'),
 	pytest.param(signatureXUnhashable, 1, id='signatureXUnhashable'),
@@ -430,8 +426,7 @@ def test_num_required_args(func: Callable[..., Any], expected: int | None) -> No
 	pytest.param(juxt, False, id='juxt'),
 	pytest.param(curry, True, id='curry'),
 	pytest.param(Compose, False, id='Compose'),
-	pytest.param(excepts, True, id='excepts', marks=pytest.mark.xfail(strict=True, reason=(
-		'The stub of `excepts` spells its optional `handler` as two overloads, and neither has a default.'))),
+	pytest.param(excepts, True, id='excepts'),
 	pytest.param(signatureXUnhashable, False, id='signatureXUnhashable'),
 	pytest.param(gmtime, None, id='gmtime'),
 	pytest.param(1, False, id='notCallable'),
@@ -480,7 +475,7 @@ def test_has_varargs(func: Callable[..., Any], expected: bool | None) -> None:
 	pytest.param(1, complement, True, id='1-complement'),
 	pytest.param(0, juxt, False, id='0-juxt'),
 	pytest.param(1, juxt, None, id='1-juxt'),
-	pytest.param(2, excepts, None, id='2-excepts'),
+	pytest.param(2, excepts, False, id='2-excepts'),
 	pytest.param(1, excepts, False, id='1-excepts'),
 	pytest.param(1, curry, False, id='1-curry'),
 	pytest.param(0, Compose, False, id='0-Compose'),
