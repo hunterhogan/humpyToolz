@@ -592,9 +592,10 @@ def test_take_nth(n: int, seq: Iterable[int], expected: tuple[int, ...]) -> None
 	assert isinstance(itemsTaken, Iterator), messageTestFailure(type(itemsTaken), Iterator, take_nth.__name__, n, seq)
 	assertEqualTo(tuple(itemsTaken), expected, take_nth.__name__, n, seq)
 
-@pytest.mark.parametrize('function', (drop, peekn, tail, take, take_nth))
+@pytest.mark.parametrize('function', (drop, peekn, sliding_window, tail, take, take_nth))
 @pytest.mark.parametrize('n, seq, expected, match', (
 	pytest.param(None, tuplePrimes, TypeError, "'NoneType' object cannot be interpreted as an integer", id='countNone'),
+	pytest.param(2.0, tuplePrimes, TypeError, "'float' object cannot be interpreted as an integer", id='countFloat2'),
 	pytest.param(1, None, TypeError, "'NoneType' object is not iterable", id='seqNone'),
 ))
 def test_positionalError(function: Callable[[int, Iterable[int]], Iterable[Any]], n: int, seq: Iterable[int], expected: type[Exception], match: str) -> None:
@@ -674,6 +675,7 @@ markParametrizeAboveMaxsize: pytest.MarkDecorator = pytest.mark.parametrize('n',
 @markParametrizeAboveMaxsize
 @pytest.mark.parametrize('function, expected', (
 	pytest.param(drop, (), id='drop'),
+	pytest.param(sliding_window, (), id='sliding_window'),
 	pytest.param(take, tuplePrimes, id='take'),
 	pytest.param(take_nth, (2,), id='take_nth'),
 ))
@@ -732,6 +734,7 @@ def test_tailMaxsizeSequence(function: Callable[[int, Sequence[Any]], Sequence[A
 @pytest.mark.parametrize('seq', boxOfIterablesPrimes)
 @pytest.mark.parametrize('function, expected', (
 	pytest.param(drop, (), id='drop'),
+	pytest.param(sliding_window, (), id='sliding_window'),
 	pytest.param(tail, tuplePrimes, id='tail'),
 	pytest.param(take, tuplePrimes, id='take'),
 	pytest.param(take_nth, (2,), id='take_nth'),
@@ -754,11 +757,13 @@ def test_nthMaxsizeExactError(seq: Iterable[int]) -> None:
 @pytest.mark.parametrize('function', (
 	pytest.param(drop, id='drop'),
 	pytest.param(peekn, id='peekn'),
+	pytest.param(sliding_window, id='sliding_window'),
 	pytest.param(tail, id='tail'),
 	pytest.param(take, id='take'),
 	pytest.param(take_nth, id='take_nth'),
 	pytest.param(humpyToolz.curried.drop, id='curriedDrop'),
 	pytest.param(humpyToolz.curried.peekn, id='curriedPeekn'),
+	pytest.param(humpyToolz.curried.sliding_window, id='curriedSliding_window'),
 	pytest.param(humpyToolz.curried.tail, id='curriedTail'),
 	pytest.param(humpyToolz.curried.take, id='curriedTake'),
 	pytest.param(humpyToolz.curried.take_nth, id='curriedTake_nth'),
@@ -768,22 +773,13 @@ def test_warningMaxsizeCaller(function: Callable[[int, Iterable[int]], Any]) -> 
 		lineno, _items = raiseIfNone(currentframe()).f_lineno, function(sys.maxsize + 1, IterableNotSequence(tuplePrimes))
 	assertEqualTo((warningsRecorded[0].filename, warningsRecorded[0].lineno), (__file__, lineno), 'humpyToolz.itertoolz', function)
 
-@pytest.mark.filterwarnings('ignore::UserWarning')
-@pytest.mark.parametrize('seq', boxOfIterablesPrimes)
-@pytest.mark.parametrize('n', (
-	pytest.param(sys.maxsize, id='maxsize'),
-	pytest.param(sys.maxsize + 1, id='maxsizePlus1'),
-	pytest.param(2**70, id='2上70'),
-))
-def test_sliding_windowMaxsize(n: int, seq: Iterable[int]) -> None:
-	assertEqualTo(tuple(sliding_window(n, seq)), (), sliding_window.__name__, n, seq)
-
 @markParametrizeIterators
 @pytest.mark.parametrize('n', (-1, -sys.maxsize - 2, -2**70), ids=('negative1', 'minimumLess1', 'negative2上70'))
 @pytest.mark.parametrize('function, match', (
 	pytest.param(drop, 'islice\\(\\) must be', id='drop'),
 	pytest.param(nth, 'must be positive when indexing an iterator', id='nth'),
 	pytest.param(peekn, 'islice\\(\\) must be', id='peekn'),
+	pytest.param(sliding_window, 'should be at least one', id='sliding_window'),
 	pytest.param(take, 'islice\\(\\) must be', id='take'),
 	pytest.param(take_nth, 'islice\\(\\) must be', id='take_nth'),
 ))
