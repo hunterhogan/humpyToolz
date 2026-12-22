@@ -1,3 +1,11 @@
+"""I use this module to curry `merge` and `merge_with`, which `humpyToolz.curry` cannot curry alone.
+
+(AI generated docstring)
+
+`humpyToolz.merge` accepts any number of mappings, even none, so `curry` cannot see that a call lacks
+a mapping. Each wrapper here requires the first mapping, which lets you supply only `factory`, or only
+`func`, and the mappings later. The wrappers have the docstrings of the functions that they call.
+"""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING

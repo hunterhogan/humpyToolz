@@ -3,27 +3,89 @@
 
 Typed Cython utilities for iterators, mappings, and function composition. humpyToolz is in Alpha.
 
+humpyToolz is a typed fork of [cytoolz](https://github.com/pytoolz/cytoolz), the compiled version of
+[toolz](https://github.com/pytoolz/toolz). To install it, see [Installation](#installation).
+
+- **Type information:** each compiled module has a type stub, so an editor or a type checker knows the
+  result of a call such as `groupby(len, names)`.
+- **Familiar names:** you can import the functions of toolz by the same names, such as `curry`, `get_in`,
+  and `pipe`.
+- **More functions:** humpyToolz adds functions that test membership and order, exclude items by
+  position, and find the key of a value.
+- **Less code:** a function that the standard library or `more-itertools` already provides is an alias
+  of that function.
+
+humpyToolz needs Python 3.12 or later, and it depends on `more-itertools`, `optype`, and
+`typing_extensions`.
+
+## Examples
+
+Pass a value through several functions. In `humpyToolz.curried`, a function that lacks an argument
+waits for it.
+
 ```python
-from humpyToolz import between吗, curry, exclude, groupby, merge, reverseLookup
-from humpyToolz.curried import operator
+from humpyToolz import pipe
+from humpyToolz.curried import groupby, valmap
+
+names = ['Alice', 'Bob', 'Charlie', 'Dan', 'Edith', 'Frank']
+assert pipe(names, groupby(len), valmap(sorted)) == {
+  5: ['Alice', 'Edith', 'Frank'],
+  3: ['Bob', 'Dan'],
+  7: ['Charlie'],
+}
 ```
 
-humpyToolz is a typed fork of [cytoolz](https://github.com/pytoolz/cytoolz) and continues the
-Cython and Python utilities from [Z0Z_tools](https://github.com/hunterhogan/Z0Z_tools).
-Functions with matching maintained implementations use aliases from the standard library or
-`more-itertools`.
+Read and change nested data. `update_in` returns a new mapping and does not change the original.
+
+```python
+from humpyToolz import get_in, update_in
+
+order = {'customer': 'Alice', 'purchase': {'items': ['Apple', 'Orange'], 'total': 1}}
+assert get_in(['purchase', 'items', 0], order) == 'Apple'
+
+orderUpdated = update_in(order, ['purchase', 'total'], lambda total: total + 1)
+assert orderUpdated['purchase']['total'] == 2
+assert order['purchase']['total'] == 1
+```
+
+Use the functions that toolz does not have.
+
+```python
+from humpyToolz import between吗, exclude, reverseLookup
+
+assert list(filter(between吗(2, 5), [1, 2, 3, 5, 8])) == [2, 3, 5]
+assert list(exclude(['a', 'b', 'c', 'd'], [0, -1])) == ['b', 'c']
+assert reverseLookup({'one': 1, 'two': 2}, 2) == 'two'
+```
+
+The character `吗` marks a function that answers a question with `True` or `False`.
+[Lexemes and semiotics](https://github.com/hunterhogan/humpyToolz/blob/main/semiotics.md) explains the
+vocabulary of the package, including the names from toolz.
+
+## Modules
+
+| Module                        | Contents                                                                          |
+| ----------------------------- | --------------------------------------------------------------------------------- |
+| `humpyToolz`                  | Every public function of the package                                              |
+| `humpyToolz.curried`          | The same functions in curried form                                                |
+| `humpyToolz.curried.operator` | The functions of the standard `operator` module in curried form                   |
+| `humpyToolz.theTypes`         | Types for your own annotations                                                    |
+| `humpyToolz.utils`            | `include_dirs`, for Cython code that uses `cimport` with humpyToolz, and `raises` |
+
+Each function has a docstring. Use `help(humpyToolz.join)`, for example, to read one.
 
 ## Installation
 
-From the repository root, install the package and build the Cython extensions.
-
 ```bash
-pip install .
+pip install humpyToolz
 ```
+
+[PyPI](https://pypi.org/project/humpyToolz/) has compiled wheels for 64-bit Linux and Windows and for
+macOS on Apple silicon. On another platform, `pip` compiles the package, which needs a C compiler.
 
 ## Development
 
-Agents should also read [AGENTS.md](AGENTS.md).
+Agents should also read [AGENTS.md](https://github.com/hunterhogan/humpyToolz/blob/main/AGENTS.md).
 
 ```bash
 pip install -e . --group development
@@ -33,17 +95,18 @@ pytest
 The `testing` group provides the test dependencies. The `development` group includes `testing`
 and adds the tools for building and development.
 
-| Path | Contents |
-| --- | --- |
-| `src/humpyToolz/*.pyx`, `*.pxd` | Cython implementations and declarations |
-| `src/humpyToolz/*.c` | Generated C sources, which Git ignores |
-| `src/humpyToolz/*.pyi` | Type stubs for the compiled modules |
-| `src/humpyToolz/curried/` | Curried bindings and the curried `operator` module |
-| `src/humpyToolz/_beDRY.py` | Membership and ordering predicates, sequence filtering, and mapping utilities |
-| `src/humpyToolz/_signatures.py` | The signature checks that `curry` and `memoize` use |
-| `src/humpyToolz/_signatureStubs/` | Generated call signatures of `builtins`, `functools`, `itertools`, and the package's compiled classes |
-| `factory/signatureStubs.py` | Writes `_signatureStubs` from Python's own signatures, CPython's source and documentation, typeshed, and the package's `*.pyx` sources |
-| `tests/` | Checkout and installed-wheel tests |
+| Path                              | Contents                                                                                                                               |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/humpyToolz/*.pyx`, `*.pxd`   | Cython implementations and declarations                                                                                                |
+| `src/humpyToolz/*.c`              | Generated C sources, which Git ignores                                                                                                 |
+| `src/humpyToolz/*.pyi`            | Type stubs for the compiled modules                                                                                                    |
+| `src/humpyToolz/curried/`         | Curried bindings and the curried `operator` module                                                                                     |
+| `src/humpyToolz/_beDRY.py`        | Membership and ordering predicates, sequence filtering, and mapping utilities                                                          |
+| `src/humpyToolz/_signatures.py`   | The signature checks that `curry` and `memoize` use                                                                                    |
+| `src/humpyToolz/_signatureStubs/` | Generated call signatures of `builtins`, `functools`, `itertools`, and the package's compiled classes                                  |
+| `factory/signatureStubs.py`       | Writes `_signatureStubs` from Python's own signatures, CPython's source and documentation, typeshed, and the package's `*.pyx` sources |
+| `semiotics.md`                    | The vocabulary of the identifiers                                                                                                      |
+| `tests/`                          | Checkout and installed-wheel tests                                                                                                     |
 
 After a Cython source change, regenerate the C files and rebuild the extensions.
 
@@ -60,6 +123,9 @@ generator uses astToolkit, and CI checks its output with Python 3.14.
 python factory/signatureStubs.py
 ```
 
+The docstrings are the reference documentation. Rebuild the extensions after you change a docstring in a
+`*.pyx` file, because `pytest` runs the examples from the compiled modules.
+
 Pull requests run pytest on Ubuntu for each supported Python version. They also check that `_signatureStubs`
 is current, and check `tests/typeAssertions_*.py` with ty and pyrefly. The Dependency Tests workflow
 checks the minimum supported dependency versions. The release workflow builds platform wheels and
@@ -69,6 +135,10 @@ Open work and known bugs are tracked in [GitHub issues](https://github.com/hunte
 Earlier reports are in [Z0Z_tools issues](https://github.com/hunterhogan/Z0Z_tools/issues).
 
 ## Sources
+
+humpyToolz continues the Cython and Python utilities from
+[Z0Z_tools](https://github.com/hunterhogan/Z0Z_tools), and it uses code and type information from these
+projects.
 
 1. [toolz](https://github.com/pytoolz/toolz)
 2. [cytoolz](https://github.com/pytoolz/cytoolz)

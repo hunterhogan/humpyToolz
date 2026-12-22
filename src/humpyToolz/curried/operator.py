@@ -1,3 +1,12 @@
+"""Use the functions of the standard `operator` module in curried form.
+
+(AI generated docstring)
+
+You can call a function such as `add` or `getitem` with one argument to obtain a function that waits
+for the other argument. The functions that take one argument, and the classes `attrgetter` and
+`itemgetter`, gain nothing from currying, so they are the objects of the standard module.
+`boxOf_operatorNotCurried` names those objects.
+"""
 from __future__ import annotations
 
 from humpyToolz.dicttoolz import keyfilter, valfilter, valmap
@@ -12,6 +21,10 @@ boxOf_operatorNotCurried: set[str] = {
 	'__abs__', '__index__', '__inv__', '__invert__', '__neg__', '__not__', '__pos__', '_abs', 'abs', 'attrgetter', 'index', 'inv',
 	'invert', 'is_none', 'is_not_none', 'itemgetter', 'neg', 'not_', 'pos', 'truth',
 }
+"""Name each object of the standard `operator` module that this module does not curry.
+
+(AI generated docstring)
+"""
 
 lookupOperator: dict[str, Callable[..., object]] = valfilter(callable, vars(operator))
 locals().update(lookupOperator)

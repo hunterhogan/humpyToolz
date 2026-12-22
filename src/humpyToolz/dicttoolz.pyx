@@ -338,8 +338,7 @@ cpdef object get_in(object keys, object coll, object default=None, object no_def
 		`Sequence` of keys that describes the path to traverse in `coll`.
 	coll : SupportsGetItem[T, V]
 		Python `object` to traverse. `get_in` uses `operator.getitem`[1], so the nested objects in
-		`coll` can be nested o any type that works with `operator.getitem`, such as a `dict` or
-		`list`.
+		`coll` can be any type that works with `operator.getitem`, such as a `dict` or `list`.
 	default : V | None = None
 		Value to return when the path in `keys` does not exist in `coll`.
 	no_default : bool = False
@@ -747,19 +746,19 @@ def merge_with(func, *dicts, factory=dict):
 
 	Parameters
 	----------
-	func : Callable[[list[V]], V]
+	func : Callable[[list[V]], ValueResult]
 		`Callable` applied to the `list` of values associated with each key across all `Mapping`
 		objects in `dicts`. `func` receives a non-empty `list` and must return the merged value for
-		that key.
+		that key. The merged value can have a different type from the values in `dicts`.
 	*dicts : Mapping[K, V]
 		`Mapping` objects to merge. Alternatively, pass a single `Iterable[Mapping[K, V]]` as the
 		sole positional argument after `func`.
-	factory : Callable[..., MutableMapping[K, V]] = dict
+	factory : Callable[..., MutableMapping[K, ValueResult]] = dict
 		`Callable` that creates the `MutableMapping`[1] to `return`.
 
 	Returns
 	-------
-	mappingMerged : MutableMapping[K, V]
+	mappingMerged : MutableMapping[K, ValueResult]
 		New `MutableMapping` created by `factory` where each key maps to the result of calling
 		`func` with all values associated with that key across `dicts`.
 
@@ -800,7 +799,7 @@ cpdef object update_in(object d, object keys, object func, object default=None, 
 	----------
 	d : Mapping[K, V_co]
 		Source `Mapping`.
-	keys : Sequence[K]
+	keys : Iterable[K]
 		Non-empty sequence of keys specifying the nested path to the value to update in `d`.
 	func : Callable[[V_co], V_co] | Callable[[V_co | None], V_co]
 		`Callable` applied to the current value at the path in `keys`. If the innermost
