@@ -558,7 +558,10 @@ cdef class Compose:
 	__module__ = 'humpyToolz.functoolz'
 
 	def __cinit__(self, *funcs):
-		self.first = funcs[-1]
+		if funcs:
+			self.first = funcs[-1]
+		else:
+			self.first = identity
 		self.funcs = tuple(reversed(funcs[:-1]))
 
 	def __call__(self, *args, **kwargs):
@@ -604,6 +607,8 @@ cdef class Compose:
 	@property
 	def __signature__(self):
 		base = signature(self.first)
+		if not self.funcs:
+			return base
 		last = signature(self.funcs[-1])
 		return base.replace(return_annotation=last.return_annotation)
 

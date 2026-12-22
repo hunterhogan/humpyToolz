@@ -121,6 +121,7 @@ def test_composeEquality() -> None:
 @pytest.mark.parametrize('funcs, args, first, funcsThen, expected', (
 	pytest.param((str, neg, add), (3, 5), add, (neg, str), '-8', id='str-neg-add'),
 	pytest.param((neg,), (13,), neg, (), -13, id='neg'),
+	pytest.param((), (13,), identity, (), 13, id='empty'),
 ))
 def test_ComposeConstructor(funcs: tuple[Callable[..., Any], ...], args: tuple[Any, ...], first: Callable[..., Any], funcsThen: tuple[Callable[..., Any], ...], expected: Any) -> None:
 	composition: Compose = Compose(*funcs)
@@ -128,14 +129,15 @@ def test_ComposeConstructor(funcs: tuple[Callable[..., Any], ...], args: tuple[A
 	assertEqualTo(composition(*args), expected, Compose.__qualname__, *funcs)
 
 @pytest.mark.parametrize('protocol', (0, 1, 2, 3, 4, 5))
-@pytest.mark.parametrize('funcs', (
-	pytest.param((str, neg, add), id='str-neg-add'),
-	pytest.param((neg,), id='neg'),
+@pytest.mark.parametrize('funcs, first, funcsThen', (
+	pytest.param((str, neg, add), add, (neg, str), id='str-neg-add'),
+	pytest.param((neg,), neg, (), id='neg'),
+	pytest.param((), identity, (), id='empty'),
 ))
-def test_ComposePickle(funcs: tuple[Callable[..., Any], ...], protocol: int) -> None:
+def test_ComposePickle(funcs: tuple[Callable[..., Any], ...], first: Callable[..., Any], funcsThen: tuple[Callable[..., Any], ...], protocol: int) -> None:
 	composition: Any = pickle.loads(pickle.dumps(Compose(*funcs), protocol))
 	assert type(composition) is Compose, messageTestFailure(type(composition), Compose, 'pickle.loads(pickle.dumps(...))', Compose(*funcs), protocol)
-	assertEqualTo((composition.first, composition.funcs), (funcs[-1], funcs[-2::-1]), 'pickle.loads(pickle.dumps(...))', Compose(*funcs), protocol)
+	assertEqualTo((composition.first, composition.funcs), (first, funcsThen), 'pickle.loads(pickle.dumps(...))', Compose(*funcs), protocol)
 
 @pytest.mark.parametrize('funcs, expected', (
 	pytest.param((isEven, scaleSum), Signature((parametersScaleSum := [
@@ -143,8 +145,7 @@ def test_ComposePickle(funcs: tuple[Callable[..., Any], ...], protocol: int) -> 
 		, Parameter('a', Parameter.POSITIONAL_OR_KEYWORD, default=10, annotation='int')]), return_annotation='bool'), id='isEven-scaleSum'),
 	pytest.param((isEven, neg, scaleSum), Signature(parametersScaleSum, return_annotation='bool'), id='isEven-neg-scaleSum'),
 	pytest.param((neg, scaleSum), Signature(parametersScaleSum), id='neg-scaleSum'),
-	pytest.param((scaleSum,), Signature(parametersScaleSum, return_annotation='int'), id='scaleSum'
-		, marks=pytest.mark.xfail(strict=True, reason='`Compose.__signature__` reads `funcs[-1]`, which is empty when `Compose` has one callable.')),
+	pytest.param((scaleSum,), Signature(parametersScaleSum, return_annotation='int'), id='scaleSum'),
 ))
 def test_ComposeSignature(funcs: tuple[Callable[..., Any], ...], expected: Signature) -> None:
 	assertEqualTo(signature(Compose(*funcs)), expected, Compose.__qualname__, *funcs)
