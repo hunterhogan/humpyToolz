@@ -87,13 +87,11 @@ cdef object c_thread_first(object val, object forms):
 	cdef object form, func
 	cdef tuple args
 	for form in forms:
-		if PyCallable_Check(form):
-			val = form(val)
-		elif PyTuple_Check(form):
+		if PyTuple_Check(form) and not PyCallable_Check(form):
 			func, args = form[0], (val,) + form[1:]
 			val = PyObject_CallObject(func, args)
 		else:
-			val = None
+			val = form(val)
 	return val
 
 def thread_first(val, *forms):
@@ -131,13 +129,11 @@ cdef object c_thread_last(object val, object forms):
 	cdef object form, func
 	cdef tuple args
 	for form in forms:
-		if PyCallable_Check(form):
-			val = form(val)
-		elif PyTuple_Check(form):
+		if PyTuple_Check(form) and not PyCallable_Check(form):
 			func, args = form[0], form[1:] + (val,)
 			val = PyObject_CallObject(func, args)
 		else:
-			val = None
+			val = form(val)
 	return val
 
 def thread_last(val, *forms):

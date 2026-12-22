@@ -772,8 +772,8 @@ def test_warningMaxsizeCaller(function: Callable[[int, Iterable[int]], Any]) -> 
 @pytest.mark.parametrize('seq', boxOfIterablesPrimes)
 @pytest.mark.parametrize('n', (
 	pytest.param(sys.maxsize, id='maxsize'),
-	pytest.param(sys.maxsize + 1, id='maxsizePlus1', marks=(markDefectWindow := pytest.mark.xfail(strict=True, raises=OverflowError, reason='`sliding_window` converts the count to `Py_ssize_t`: https://github.com/hunterhogan/humpyToolz/issues/166'))),
-	pytest.param(2**70, id='2上70', marks=markDefectWindow),
+	pytest.param(sys.maxsize + 1, id='maxsizePlus1'),
+	pytest.param(2**70, id='2上70'),
 ))
 def test_sliding_windowMaxsize(n: int, seq: Iterable[int]) -> None:
 	assertEqualTo(tuple(sliding_window(n, seq)), (), sliding_window.__name__, n, seq)
@@ -795,8 +795,8 @@ def test_positionalNegativeError(function: Callable[[int, Iterable[int]], Any], 
 @pytest.mark.parametrize('n', (
 	pytest.param(-1, id='negative1'),
 	pytest.param(-sys.maxsize - 1, id='minimum'),
-	pytest.param(-sys.maxsize - 2, id='minimumLess1', marks=(markDefectTail := pytest.mark.xfail(strict=True, raises=OverflowError, reason='`collections.deque` cannot convert the count: https://github.com/hunterhogan/humpyToolz/issues/165'))),
-	pytest.param(-2**70, id='negative2上70', marks=markDefectTail),
+	pytest.param(-sys.maxsize - 2, id='minimumLess1'),
+	pytest.param(-2**70, id='negative2上70'),
 ))
 def test_tailNegativeError(n: int, seq: Iterable[int]) -> None:
 	with pytest.raises(ValueError, match='maxlen must be non-negative'):

@@ -31,9 +31,6 @@ if TYPE_CHECKING:
 	from collections.abc import Callable
 	from typing import Any
 
-markDefectSignatureWrong: pytest.MarkDecorator = pytest.mark.xfail(strict=True
-	, reason='`getSignaturePython` treats the `TypeError` for a wrong signature as an unknown signature: https://github.com/hunterhogan/humpyToolz/issues/167')
-
 parametersArguments: tuple[ParameterSet, ...] = (
 	pytest.param(flip.func, (), {}, False, True, id='flipEmpty'),
 	pytest.param(flip.func, (pow,), {}, False, True, id='flipPow'),
@@ -355,7 +352,7 @@ parametersArguments: tuple[ParameterSet, ...] = (
 	pytest.param(signatureXUnhashable, (), {}, False, True, id='signatureXUnhashable'),
 	pytest.param(signatureXUnhashable, (1,), {}, True, True, id='signatureXUnhashable-1'),
 	pytest.param(signatureXUnhashable, (1, 2), {}, False, False, id='signatureXUnhashable-1-2'),
-	pytest.param(signatureWrong, (), {}, False, False, id='signatureWrong', marks=markDefectSignatureWrong),
+	pytest.param(signatureWrong, (), {}, False, False, id='signatureWrong'),
 	pytest.param(curry(signatureABDefaultsCD), (), {}, True, True, id='curryABDefaultsCD'),
 	pytest.param(curry(signatureABDefaultsCD), (1,), {}, True, True, id='curryABDefaultsCD-1'),
 	pytest.param(curry(signatureABDefaultsCD), (1, 2, 3, 4), {}, True, True, id='curryABDefaultsCD-1-2-3-4'),
@@ -371,8 +368,8 @@ parametersArguments: tuple[ParameterSet, ...] = (
 	pytest.param(curry(signatureABDefaultsCD, b=2), (1,), {}, True, True, id='curryABDefaultsCDWithB-1'),
 	pytest.param(curry(signatureABDefaultsCD, b=2), (1,), {'c': 3}, True, True, id='curryABDefaultsCDWithB-1-c'),
 	pytest.param(curry(signatureABDefaultsCD, b=2), (1, 3), {}, False, False, id='curryABDefaultsCDWithB-1-3'),
-	pytest.param(curry(signatureABDefaultsCD, 1, a=1), (), {}, False, False, id='curryABDefaultsCDWith1A', marks=markDefectSignatureWrong),
-	pytest.param(curry(signatureABDefaultsCD, 1, a=1), (), {'c': 3}, False, False, id='curryABDefaultsCDWith1A-c', marks=markDefectSignatureWrong),
+	pytest.param(curry(signatureABDefaultsCD, 1, a=1), (), {}, False, False, id='curryABDefaultsCDWith1A'),
+	pytest.param(curry(signatureABDefaultsCD, 1, a=1), (), {'c': 3}, False, False, id='curryABDefaultsCDWith1A-c'),
 	pytest.param(curry(signatureXYArgsKwargs, 1, 2, 3), (5,), {}, True, True, id='curryXYArgsKwargsWith1And2And3-5'),  # pyrefly: ignore[bad-argument-type]  # ty: ignore[invalid-argument-type]
 	pytest.param(curry(signatureXYArgsKwargs, x=1), (2,), {}, False, False, id='curryXYArgsKwargsWithX-2'),
 	pytest.param(curry(signatureXYArgsKwargs, x=1), (), {'y': 2, 'z': 3}, True, True, id='curryXYArgsKwargsWithX-y-z'),
@@ -483,7 +480,7 @@ def test_has_keywords(func: Callable[..., Any], expected: bool | None) -> None:
 	pytest.param(Compose, True, id='Compose'),
 	pytest.param(curry(signatureX), False, id='curryX'),
 	pytest.param(curry(signatureArgs), True, id='curryArgs'),
-	pytest.param(signatureWrong, False, id='signatureWrong', marks=markDefectSignatureWrong),
+	pytest.param(signatureWrong, False, id='signatureWrong'),
 	pytest.param(signatureXUnhashable, False, id='signatureXUnhashable'),
 	pytest.param(gmtime, None, id='gmtime'),
 	pytest.param(1, False, id='notCallable'),

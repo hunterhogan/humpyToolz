@@ -40,7 +40,7 @@ cpdef dict frequencies(object seq)
 
 cpdef dict reduceby(object key, object binop, object seq, object init=*)
 
-cpdef object sliding_window(Py_ssize_t n, object seq)
+cpdef object sliding_window(object n, object seq)
 
 cpdef object partition(Py_ssize_t n, object seq, object pad=*)
 

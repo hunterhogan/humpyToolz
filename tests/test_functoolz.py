@@ -558,8 +558,7 @@ def test_curryIncomplete(func: curry[..., Any], args: tuple[Any, ...], kwargs: d
 	pytest.param(curry(zip), ([],), {'x': 13}, 'keyword argument', id='zip-x'),
 	pytest.param(curry(itertools.islice), ([], 2, 3, 5, 7), {}, 'at most 4 arguments', id='isliceFive'),
 	pytest.param(curry(itertools.repeat), (2, 3, 5), {}, 'at most 2 arguments', id='repeatThree'),
-	pytest.param(curry(Compose(str, curry(scaleSum, 1, x=1))), (), {}, 'multiple values for argument', id='composeCurryContradictory'
-		, marks=pytest.mark.xfail(strict=True, reason='`curry` treats the `TypeError` for a wrong signature as an unknown signature: https://github.com/hunterhogan/humpyToolz/issues/167')),
+	pytest.param(curry(Compose(str, curry(scaleSum, 1, x=1))), (), {}, 'multiple values for argument', id='composeCurryContradictory'),
 ))
 def test_curryArgumentsError(func: curry[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any], match: str) -> None:
 	with pytest.raises(TypeError, match=match):
