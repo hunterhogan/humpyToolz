@@ -13,12 +13,14 @@ from inspect import Parameter, Signature, signature
 from operator import add, attrgetter, itemgetter, mul, neg
 from tests import assertEqualTo, messageTestFailure
 from tests.dataSamples.callables import addCurried, isEven, keyIgnoresKeywords, pairAccumulated, scaleSum
-from typing import TYPE_CHECKING
+from tests.dataSamples.signatures import signatureEmpty, signatureXArgs, signatureXDefault1
+from typing import get_type_hints, TYPE_CHECKING
 import builtins
 import humpyToolz.curried
 import itertools
 import pickle
 import pytest
+import sys
 
 if TYPE_CHECKING:
 	from collections.abc import Callable, Sequence
@@ -113,6 +115,63 @@ def test_pipeGenerated(data: int, funcs: list[Callable[[int], int]]) -> None:
 def test_composeMetadata(funcs: tuple[Callable[..., Any], ...], attribute: str, expected: Any) -> None:
 	assertEqualTo(getattr(compose(*funcs), attribute), expected, compose.__name__, *funcs)
 
+@pytest.mark.parametrize('other, expected', (
+	pytest.param(compose_left(abs, str), False, id='composeLeft'),
+	pytest.param(compose(abs, str), True, id='reversed'),
+	pytest.param(compose(str, neg), True, id='firstDiffers'),
+	pytest.param(compose(repr, abs), True, id='lastDiffers'),
+	pytest.param(abs, True, id='notComposed'),
+))
+def test_composeInequality(other: Callable[..., Any], expected: bool) -> None:
+	assertEqualTo((compose(str, abs) != other, compose(str, abs) == other), (expected, not expected), compose.__name__, str, abs)
+
+def test_ComposeRepr() -> None:
+	assertEqualTo(repr(Compose(str, neg)), f'Compose({str!r}, {neg!r})', Compose.__qualname__, str, neg)
+
+@pytest.mark.parametrize('attribute, expected', (
+	pytest.param('__name__', 'Compose', id='name'),
+	pytest.param('__doc__', 'A composition of functions', id='doc'),
+))
+def test_ComposeNameless(attribute: str, expected: str) -> None:
+	assertEqualTo(getattr(Compose(str, partial(neg)), attribute), expected, Compose.__qualname__, str, partial(neg))
+
+def test_ComposeMethod() -> None:
+	class Compass:
+		describe: Compose = Compose(str, type)
+	assertEqualTo((Compass().describe(), Compass.describe(13)), (str(Compass), str(int)), Compose.__qualname__, str, type)
+
+def test_ComposeTypeHints() -> None:
+	assertEqualTo(get_type_hints(Compose), {}, get_type_hints.__name__, Compose)
+
+@pytest.mark.skipif(sys.version_info < (3, 14), reason='`__annotate__` is new in Python 3.14.')
+@pytest.mark.parametrize('annotationFormat', (1, 3, 4), ids=('value', 'forwardref', 'string'))
+def test_composeAnnotate(annotationFormat: int) -> None:
+	composition: Any = compose(isEven, scaleSum)
+	assertEqualTo(composition.__annotate__(annotationFormat), {'x': 'int', 'y': 'int', 'a': 'int', 'return': 'bool'}, compose.__name__, isEven, scaleSum)
+
+@pytest.mark.skipif(sys.version_info < (3, 14), reason='`__annotate__` is new in Python 3.14.')
+@pytest.mark.parametrize('annotationFormat', (2, 99), ids=('valueWithFakeGlobals', 'formatUnknown'))
+def test_composeAnnotateError(annotationFormat: int) -> None:
+	composition: Any = compose(isEven, scaleSum)
+	with pytest.raises(NotImplementedError, match=f'^{annotationFormat}$'):
+		composition.__annotate__(annotationFormat)
+
+@pytest.mark.skipif(sys.version_info < (3, 14), reason='Python evaluates annotations lazily from Python 3.14.')
+def test_composeAnnotateUndefined() -> None:
+	namespace: dict[str, Any] = {}
+	#=SIN= `exec`: this module imports `annotations` from `__future__`, so a function written here has no lazy annotations.
+	# ruff: ignore[exec]
+	exec(compile('def measure(depth: Fathom) -> int: ...', 'measure', 'exec', dont_inherit=True), namespace)
+	composition: Any = compose(isEven, namespace['measure'])
+	assertEqualTo(composition.__annotate__(4), {'depth': 'Fathom', 'return': 'bool'}, compose.__name__, isEven, namespace['measure'])
+	assertEqualTo(composition.__annotate__(3)['depth'].__forward_arg__, 'Fathom', compose.__name__, isEven, namespace['measure'])
+	with pytest.raises(NameError, match=r"^name 'Fathom' is not defined"):
+		get_type_hints(composition)
+
+@pytest.mark.skipif((3, 14) <= sys.version_info, reason='`__annotate__` is new in Python 3.14.')
+def test_composeAnnotateAbsent() -> None:
+	assertEqualTo(hasattr(compose(isEven, scaleSum), '__annotate__'), False, compose.__name__, isEven, scaleSum)
+
 # Relation: compositions of the same functions are equal and hash equally; `compose_left` reverses the order of `compose`.
 def test_composeEquality() -> None:
 	assertEqualTo((compose(str, abs) == compose_left(abs, str), hash(compose(str, abs)) == hash(compose_left(abs, str)), compose(str, abs) == compose(abs, str))
@@ -162,6 +221,10 @@ def test_complement(x: int, expected: bool) -> None:
 ))
 def test_juxt(funcs: tuple[Any, ...]) -> None:
 	assertEqualTo(juxt(*funcs)(10), (11, 20), juxt.__name__, *funcs)
+
+def test_juxtIterator() -> None:
+	function: Callable[[int], tuple[int, ...]] = juxt(iter((increment, double)))
+	assertEqualTo((function(10), function(10)), ((11, 20), (11, 20)), juxt.__qualname__, (increment, double))
 
 # Reference: upstream toolz's test suite: keyword arguments reach every function.
 def test_juxtKeywords() -> None:
@@ -220,6 +283,22 @@ def test_excepts(exc: type[Exception] | tuple[type[Exception], ...], func: Calla
 def test_exceptsName(exc: type[Exception] | tuple[type[Exception], ...], expected: str) -> None:
 	assertEqualTo(excepts(exc, int).__name__, expected, excepts.__qualname__, exc, int)
 
+def test_exceptsError() -> None:
+	with pytest.raises(KeyError, match=r"^'N'$"):
+		excepts((ValueError, IndexError), itemgetter('N'))({})
+
+@pytest.mark.parametrize('exc, handler, expected', (
+	pytest.param(ValueError, return_none, ("'scaleSum'", '\nValueError\n', "'return_none'", scaleSum.__doc__, return_none.__doc__), id='ValueError'),
+	pytest.param((ValueError, KeyError), isEven, ("'scaleSum'", '\n(ValueError, KeyError)\n', "'isEven'", scaleSum.__doc__, isEven.__doc__), id='ValueErrorKeyError'),
+))
+def test_exceptsDocstring(exc: type[Exception] | tuple[type[Exception], ...], handler: Callable[[Any], Any], expected: tuple[str, ...]) -> None:
+	docstring: str = excepts(exc, scaleSum, handler).__doc__
+	assertEqualTo(tuple(filter(docstring.__contains__, expected)), expected, excepts.__qualname__, exc, scaleSum, handler)
+
+def test_exceptsNameless() -> None:
+	function: excepts[..., int | None] = excepts(ValueError, partial(int))
+	assertEqualTo((function.__name__, function.__doc__), ('excepting', excepts.__doc__), excepts.__qualname__, ValueError, partial(int))
+
 # Reference: "Use the `cache` keyword to provide a dict-like object as an initial cache": a cached result answers without a
 # call. A unary function keys its cache by its argument; other functions key it by the tuple of arguments, or by `key`.
 @pytest.mark.parametrize('func, cache, key, args, kwargs, expected', (
@@ -233,6 +312,11 @@ def test_exceptsName(exc: type[Exception] | tuple[type[Exception], ...], expecte
 	pytest.param(addCurried.func, {((9,), frozenset({('addend', 2)})): 13}, None, (9,), {'addend': 2}, 11, id='addCurried-9-addend-argumentsAlike'),
 	pytest.param(isEven, {(None, frozenset({('integer', 3)})): 13}, None, (), {'integer': 3}, False, id='isEven-integer-argumentAlike'),
 	pytest.param(scaleSum, {((1, 2), frozenset({('a', 1)})): 13}, None, (1, 2), {'a': 1}, 13, id='scaleSum-a1Cached'),
+	pytest.param(scaleSum, {((1, 2), None): 13}, None, (1, 2), {}, 13, id='scaleSum-positionalCached'),
+	pytest.param(signatureXDefault1, {(None, frozenset({('x', 2)})): 13}, None, (), {'x': 2}, 13, id='signatureXDefault1-xCached'),
+	pytest.param(signatureEmpty, {(): 13}, None, (), {}, 13, id='signatureEmpty'),
+	pytest.param(signatureXArgs, {(1,): 13}, None, (1,), {}, 13, id='signatureXArgs-1'),
+	pytest.param(signatureXArgs, {(1, 2): 13}, None, ((1, 2),), {}, None, id='signatureXArgs-tuple'),
 ))
 def test_memoize(func: Callable[..., Any], cache: dict[Any, Any], key: Callable[..., Any] | None, args: tuple[Any, ...], kwargs: dict[str, Any], expected: Any) -> None:
 	assertEqualTo(memoize(func, cache=dict(cache), key=key)(*args, **kwargs), expected, memoize.__name__, func, cache, key)
@@ -243,11 +327,54 @@ def test_memoizeStores() -> None:
 	memoize(add, cache=cache)(1, 2)
 	assertEqualTo(cache, {(1, 2): 3}, memoize.__name__, add, cache)
 
-# Each call of `pairAccumulated` returns a new tuple, so an identical result comes from the cache.
-def test_memoizeKeywords() -> None:
-	func: Callable[..., Any] = memoize(pairAccumulated)
-	expected: tuple[int, int] = func(1, item=2)
-	assert func(1, item=2) is expected, messageTestFailure(func(1, item=2), expected, memoize.__name__, pairAccumulated)
+@pytest.mark.parametrize('func, args, kwargs, kwargsAgain', (
+	pytest.param(pairAccumulated, (1, 2), {}, {}, id='pairAccumulated-1-2'),
+	pytest.param(pairAccumulated, (1,), {'item': 2}, {'item': 2}, id='pairAccumulated-1-item'),
+	pytest.param(pairAccumulated, (), {'accumulated': 1, 'item': 2}, {'item': 2, 'accumulated': 1}, id='pairAccumulated-keywordsReordered'),
+	pytest.param(reversed, ((2, 3),), {}, {}, id='reversed-unary'),
+	pytest.param(dict, (), {'N': 0, 'E': 1}, {'E': 1, 'N': 0}, id='dict-keywordsReordered'),
+))
+def test_memoizeCached(func: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any], kwargsAgain: dict[str, Any]) -> None:
+	"""Each `func` returns a new object from every call, so an identical result comes from the cache.
+
+	(AI generated docstring)
+	"""
+	functionMemoized: Callable[..., Any] = memoize(func)
+	expected: Any = functionMemoized(*args, **kwargs)
+	result: Any = functionMemoized(*args, **kwargsAgain)
+	assert result is expected, messageTestFailure(result, expected, memoize.__name__, func)
+
+def test_memoizeKey() -> None:
+	log: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+	def key(args: tuple[Any, ...], kwargs: dict[str, Any]) -> str:
+		log.append((args, kwargs))
+		return 'NE'
+	functionMemoized: Callable[..., Any] = memoize(scaleSum, key=key)
+	assertEqualTo((functionMemoized(1, 2, a=3), functionMemoized(5, y=7)), (9, 9), memoize.__name__, scaleSum, key=key)
+	assertEqualTo(log, [((1, 2), {'a': 3}), ((5,), {'y': 7})], memoize.__name__, scaleSum, key=key)
+
+def test_memoizeCurried() -> None:
+	assertEqualTo(memoize(cache={3: 13})(isEven)(3), 13, memoize.__name__, isEven, cache={3: 13})
+
+def test_memoizeMethod() -> None:
+	class Compass:
+		@memoize
+		def pair(self, item: int) -> tuple[Compass, int]:
+			return (self, item)
+	compass: Any = Compass()
+	compassOther: Any = Compass()
+	assertEqualTo((compass.pair(13), compassOther.pair(13)), ((compass, 13), (compassOther, 13)), memoize.__name__, 'Compass.pair')
+	assert compass.pair(13) is Compass.pair(compass, 13), messageTestFailure(compass.pair(13), Compass.pair(compass, 13), memoize.__name__, 'Compass.pair')
+
+@pytest.mark.parametrize('func, args, kwargs', (
+	pytest.param(pairAccumulated, ([13], 2), {}, id='pairAccumulated-list'),
+	pytest.param(pairAccumulated, (13,), {'item': [2]}, id='pairAccumulated-itemList'),
+	pytest.param(identity, ([13],), {}, id='identity-list'),
+	pytest.param(dict, (), {'N': [0]}, id='dict-list'),
+))
+def test_memoizeUnhashableError(func: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any]) -> None:
+	with pytest.raises(TypeError, match="unhashable type: 'list'"):
+		memoize(func)(*args, **kwargs)
 
 # Reference: Python raises `TypeError` for these calls of the function without `memoize`.
 @pytest.mark.parametrize('args, kwargs, match', (
@@ -274,6 +401,9 @@ def test_memoizeMetadata(attribute: str, expected: Any) -> None:
 	pytest.param((scaleSum,), {'a': 1}, (2, 3), {}, 5, id='scaleSum-a1'),
 	pytest.param((scaleSum, 2), {}, (3,), {'a': 1}, 5, id='scaleSum-2-a1'),
 	pytest.param((scaleSum, 2, 3), {}, (), {}, 50, id='scaleSum-2-3'),
+	pytest.param((scaleSum, 2, 3), {'a': 5}, (), {'a': 1}, 5, id='scaleSum-a5Then1'),
+	pytest.param((partial(scaleSum, 2, a=5), 3), {'a': 1}, (), {}, 5, id='partialA5-a1'),
+	pytest.param((dict,), {'func': 13}, (), {'N': 0}, {'func': 13, 'N': 0}, id='dict-func'),
 ))
 def test_curry(args: tuple[Any, ...], kwargs: dict[str, Any], argsCall: tuple[Any, ...], kwargsCall: dict[str, Any], expected: Any) -> None:
 	assertEqualTo(curry(*args, **kwargs)(*argsCall, **kwargsCall), expected, curry.__name__, *args, **kwargs)
@@ -287,6 +417,26 @@ def test_curry(args: tuple[Any, ...], kwargs: dict[str, Any], argsCall: tuple[An
 ))
 def test_curryPartial(argsFirst: tuple[int, ...], argsSecond: tuple[int, ...]) -> None:
 	assertEqualTo(curry(scaleSum)(*argsFirst)(*argsSecond), scaleSum(*argsFirst, *argsSecond), curry.__name__, scaleSum)
+
+def test_curryVariadic() -> None:
+	def scaleSumVariadic(*args: int) -> int:
+		return scaleSum(*args)
+	curried: Any = curry(scaleSumVariadic)
+	assertEqualTo((curried()(2)(3), curried(2, 3), curried(2)(3, 1)), (50, 50, 5), curry.__qualname__, scaleSumVariadic)
+
+def test_currySubclass() -> None:
+	class CurryCompass(curry): ...  # pyrefly: ignore[implicit-any-type-argument]  # ty: ignore[missing-type-argument]
+	curried: Any = CurryCompass(scaleSum)
+	assertEqualTo((type(curried(2)), type(curried()(2)), type(curried.bind(2))), (CurryCompass, CurryCompass, CurryCompass), CurryCompass.__name__, scaleSum)
+
+def test_curryMethod() -> None:
+	class Compass:
+		@curry
+		def pair(self, x: int, y: int) -> tuple[Compass, int, int]:
+			return (self, x, y)
+	compass: Any = Compass()
+	assertEqualTo((compass.pair(2, 3), compass.pair(2)(3), Compass.pair(compass)(2)(3)), ((compass, 2, 3),) * 3, curry.__qualname__, 'Compass.pair')
+	assertEqualTo((type(compass.pair), type(Compass.pair)), (curry, curry), curry.__qualname__, 'Compass.pair')
 
 # Reference: upstream toolz's test suite: currying a curried function or a `functools.partial` flattens to one layer;
 # `keywords` is a `dict`, as it is for `functools.partial`.
@@ -311,14 +461,38 @@ def test_curryMetadata(attribute: str, expected: Any) -> None:
 	setattr(curried, attribute, None)
 	assertEqualTo(getattr(curried, attribute), None, curry.__name__, scaleSum)
 
-# Relation: curried functions are equal, and hash equally, exactly when their functions and arguments are equal.
-def test_curryEquality() -> None:
-	assertEqualTo((curry(add, 1) == curry(add, 1), hash(curry(add, 1)) == hash(curry(add, 1)), curry(add, 1) == curry(add, 2), curry(add, 1) == curry(mul, 1))
-		, (True, True, False, False), curry.__name__, add, 1)
+@pytest.mark.parametrize('attribute', ('args', 'func', 'keywords'))
+def test_curryAttributeError(attribute: str) -> None:
+	with pytest.raises(AttributeError, match=attribute):
+		setattr(curry(scaleSum, 1), attribute, None)
+
+@pytest.mark.parametrize('curried, other, expected', (
+	pytest.param(curry(add, 1), curry(add, 1), True, id='add1-add1'),
+	pytest.param(curry(add, 1), curry(add)(1), True, id='add1-addThen1'),
+	pytest.param(curry(scaleSum, 1, a=2), curry(scaleSum, 1, a=2), True, id='scaleSum1A2-scaleSum1A2'),
+	pytest.param(curry(add, 1), curry(add, 2), False, id='add1-add2'),
+	pytest.param(curry(add, 1), curry(mul, 1), False, id='add1-mul1'),
+	pytest.param(curry(scaleSum, 1, a=2), curry(scaleSum, 1, a=3), False, id='scaleSum1A2-scaleSum1A3'),
+	pytest.param(curry(scaleSum, a=2), curry(scaleSum), False, id='scaleSumA2-scaleSum'),
+	pytest.param(curry(add), add, False, id='add-notCurried'),
+))
+def test_curryEquality(curried: object, other: object, expected: bool) -> None:
+	assertEqualTo((curried == other, curried != other), (expected, not expected), curry.__qualname__, curried, other)
+	assertEqualTo(len({curried, other}), 2 - expected, curry.__qualname__, curried, other)
+
+@pytest.mark.parametrize('curried', (curry(identity, []), curry(identity, x=[])), ids=('args', 'keywords'))
+def test_curryHashError(curried: curry[..., Any]) -> None:
+	with pytest.raises(TypeError, match="unhashable type: 'list'"):
+		hash(curried)
 
 # Reference: upstream toolz's test suite: `bind` adds arguments to a new curried function, and `call` calls without currying.
 def test_curryBindCall() -> None:
 	assertEqualTo((curry(add).bind(1)(2), curry(add).call(1, 2), curry(add, 1).call(2)), (3, 3, 3), curry.__name__, add)
+	assertEqualTo((curry(scaleSum, 1).bind(a=2)(3), curry(scaleSum, 1, a=2).call(3), curry(scaleSum, 1, 3, a=2).call()), (8, 8, 8), curry.__name__, scaleSum)
+
+def test_curryCallIncompleteError() -> None:
+	with pytest.raises(TypeError, match="missing 1 required positional argument: 'y'"):
+		curry(scaleSum).call(1)
 
 # Reference: upstream toolz's test suite: a genuine `TypeError` from complete arguments propagates instead of currying.
 @pytest.mark.parametrize('args, expected, match', (
@@ -384,6 +558,8 @@ def test_curryIncomplete(func: curry[..., Any], args: tuple[Any, ...], kwargs: d
 	pytest.param(curry(zip), ([],), {'x': 13}, 'keyword argument', id='zip-x'),
 	pytest.param(curry(itertools.islice), ([], 2, 3, 5, 7), {}, 'at most 4 arguments', id='isliceFive'),
 	pytest.param(curry(itertools.repeat), (2, 3, 5), {}, 'at most 2 arguments', id='repeatThree'),
+	pytest.param(curry(Compose(str, curry(scaleSum, 1, x=1))), (), {}, 'multiple values for argument', id='composeCurryContradictory'
+		, marks=pytest.mark.xfail(strict=True, reason='`curry` treats the `TypeError` for a wrong signature as an unknown signature: https://github.com/hunterhogan/humpyToolz/issues/167')),
 ))
 def test_curryArgumentsError(func: curry[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any], match: str) -> None:
 	with pytest.raises(TypeError, match=match):

@@ -6,15 +6,18 @@ could complete one. `_signatures` binds with `inspect.Signature`, so `Signature.
 from __future__ import annotations
 
 from collections import deque
-from humpyToolz._signatures import has_keywords, has_varargs, is_arity, is_partial_args, is_valid_args, num_required_args
+from functools import partial
+from humpyToolz._signatures import (
+	has_keywords, has_varargs, is_arity, is_partial_args, is_valid_args, num_required_args, signature_or_spec)
 from humpyToolz.functoolz import complement, Compose, curry, excepts, flip, juxt
 from humpyToolz.itertoolz import accumulate, interleave, random_sample
 from humpyToolz.recipes import partitionby
-from tests import messageTestFailure
+from inspect import Parameter, Signature
+from tests import assertEqualTo, messageTestFailure
 from tests.dataSamples.signatures import (
-	signatureABDefaultsCD, signatureArgs, signatureEmpty, signatureFuncDefaultNone, signatureKwargs, signatureLikePartial, signatureX,
-	signatureXArgs, signatureXDefault1, signatureXKeywordOnly, signatureXPositionalOnly, signatureXUnhashable, signatureXYArgsKwargs,
-	signatureXYDefault1Kwargs)
+	signatureABDefaultsCD, signatureArgs, signatureEmpty, signatureFuncDefaultNone, signatureKwargs, signatureLikePartial, signatureWrong,
+	signatureX, signatureXArgs, signatureXDefault1, signatureXKeywordOnly, signatureXPositionalOnly, signatureXUnhashable,
+	signatureXYArgsKwargs, signatureXYDefault1Kwargs)
 from time import gmtime
 from typing import TYPE_CHECKING
 import builtins
@@ -27,6 +30,9 @@ if TYPE_CHECKING:
 	from _pytest.mark.structures import ParameterSet
 	from collections.abc import Callable
 	from typing import Any
+
+markDefectSignatureWrong: pytest.MarkDecorator = pytest.mark.xfail(strict=True
+	, reason='`getSignaturePython` treats the `TypeError` for a wrong signature as an unknown signature: https://github.com/hunterhogan/humpyToolz/issues/167')
 
 parametersArguments: tuple[ParameterSet, ...] = (
 	pytest.param(flip.func, (), {}, False, True, id='flipEmpty'),
@@ -349,6 +355,27 @@ parametersArguments: tuple[ParameterSet, ...] = (
 	pytest.param(signatureXUnhashable, (), {}, False, True, id='signatureXUnhashable'),
 	pytest.param(signatureXUnhashable, (1,), {}, True, True, id='signatureXUnhashable-1'),
 	pytest.param(signatureXUnhashable, (1, 2), {}, False, False, id='signatureXUnhashable-1-2'),
+	pytest.param(signatureWrong, (), {}, False, False, id='signatureWrong', marks=markDefectSignatureWrong),
+	pytest.param(curry(signatureABDefaultsCD), (), {}, True, True, id='curryABDefaultsCD'),
+	pytest.param(curry(signatureABDefaultsCD), (1,), {}, True, True, id='curryABDefaultsCD-1'),
+	pytest.param(curry(signatureABDefaultsCD), (1, 2, 3, 4), {}, True, True, id='curryABDefaultsCD-1-2-3-4'),
+	pytest.param(curry(signatureABDefaultsCD), (1, 2, 3, 4, 5), {}, False, False, id='curryABDefaultsCD-1-2-3-4-5'),
+	pytest.param(curry(signatureABDefaultsCD), (), {'e': 1}, False, False, id='curryABDefaultsCD-e'),
+	pytest.param(curry(signatureABDefaultsCD, 1), (), {}, True, True, id='curryABDefaultsCDWith1'),
+	pytest.param(curry(signatureABDefaultsCD, 1), (2, 3, 4), {}, True, True, id='curryABDefaultsCDWith1-2-3-4'),
+	pytest.param(curry(signatureABDefaultsCD, 1), (2, 3, 4, 5), {}, False, False, id='curryABDefaultsCDWith1-2-3-4-5'),
+	pytest.param(curry(signatureABDefaultsCD, 1), (), {'a': 2}, False, False, id='curryABDefaultsCDWith1-a'),
+	pytest.param(curry(signatureABDefaultsCD, 1), (), {'b': 2}, True, True, id='curryABDefaultsCDWith1-b'),
+	pytest.param(curry(signatureABDefaultsCD, a=1), (2,), {}, False, False, id='curryABDefaultsCDWithA-2'),
+	pytest.param(curry(signatureABDefaultsCD, a=1), (), {'b': 2}, True, True, id='curryABDefaultsCDWithA-b'),
+	pytest.param(curry(signatureABDefaultsCD, b=2), (1,), {}, True, True, id='curryABDefaultsCDWithB-1'),
+	pytest.param(curry(signatureABDefaultsCD, b=2), (1,), {'c': 3}, True, True, id='curryABDefaultsCDWithB-1-c'),
+	pytest.param(curry(signatureABDefaultsCD, b=2), (1, 3), {}, False, False, id='curryABDefaultsCDWithB-1-3'),
+	pytest.param(curry(signatureABDefaultsCD, 1, a=1), (), {}, False, False, id='curryABDefaultsCDWith1A', marks=markDefectSignatureWrong),
+	pytest.param(curry(signatureABDefaultsCD, 1, a=1), (), {'c': 3}, False, False, id='curryABDefaultsCDWith1A-c', marks=markDefectSignatureWrong),
+	pytest.param(curry(signatureXYArgsKwargs, 1, 2, 3), (5,), {}, True, True, id='curryXYArgsKwargsWith1And2And3-5'),  # pyrefly: ignore[bad-argument-type]  # ty: ignore[invalid-argument-type]
+	pytest.param(curry(signatureXYArgsKwargs, x=1), (2,), {}, False, False, id='curryXYArgsKwargsWithX-2'),
+	pytest.param(curry(signatureXYArgsKwargs, x=1), (), {'y': 2, 'z': 3}, True, True, id='curryXYArgsKwargsWithX-y-z'),
 	pytest.param(deque, ([],), {}, None, None, id='deque-listEmpty'),
 	pytest.param(gmtime, (), {}, None, None, id='gmtime'),
 )
@@ -395,6 +422,9 @@ def test_is_partial_args(func: Callable[..., Any], args: tuple[Any, ...], kwargs
 	pytest.param(excepts, 2, id='excepts'),
 	pytest.param(curry, 1, id='curry'),
 	pytest.param(Compose, 0, id='Compose'),
+	pytest.param(curry(signatureEmpty), 0, id='curryEmpty'),
+	pytest.param(curry(signatureX), 0, id='curryX'),
+	pytest.param(curry(signatureABDefaultsCD, 1), 0, id='curryABDefaultsCDWith1'),
 	pytest.param(signatureXUnhashable, 1, id='signatureXUnhashable'),
 	pytest.param(gmtime, None, id='gmtime'),
 	pytest.param(1, None, id='notCallable'),
@@ -424,6 +454,9 @@ def test_num_required_args(func: Callable[..., Any], expected: int | None) -> No
 	pytest.param(curry, True, id='curry'),
 	pytest.param(Compose, False, id='Compose'),
 	pytest.param(excepts, True, id='excepts'),
+	pytest.param(curry(signatureEmpty), False, id='curryEmpty'),
+	pytest.param(curry(signatureX), True, id='curryX'),
+	pytest.param(curry(signatureArgs), False, id='curryArgs'),
 	pytest.param(signatureXUnhashable, False, id='signatureXUnhashable'),
 	pytest.param(gmtime, None, id='gmtime'),
 	pytest.param(1, False, id='notCallable'),
@@ -448,6 +481,9 @@ def test_has_keywords(func: Callable[..., Any], expected: bool | None) -> None:
 	pytest.param(excepts, False, id='excepts'),
 	pytest.param(curry, True, id='curry'),
 	pytest.param(Compose, True, id='Compose'),
+	pytest.param(curry(signatureX), False, id='curryX'),
+	pytest.param(curry(signatureArgs), True, id='curryArgs'),
+	pytest.param(signatureWrong, False, id='signatureWrong', marks=markDefectSignatureWrong),
 	pytest.param(signatureXUnhashable, False, id='signatureXUnhashable'),
 	pytest.param(gmtime, None, id='gmtime'),
 	pytest.param(1, False, id='notCallable'),
@@ -476,9 +512,45 @@ def test_has_varargs(func: Callable[..., Any], expected: bool | None) -> None:
 	pytest.param(1, excepts, False, id='1-excepts'),
 	pytest.param(1, curry, False, id='1-curry'),
 	pytest.param(0, Compose, False, id='0-Compose'),
+	pytest.param(0, curry(signatureEmpty), True, id='0-curryEmpty'),
+	pytest.param(0, curry(signatureX), False, id='0-curryX'),
+	pytest.param(1, curry(signatureX), False, id='1-curryX'),
 	pytest.param(1, signatureXUnhashable, True, id='1-signatureXUnhashable'),
 	pytest.param(0, gmtime, None, id='0-gmtime'),
 	pytest.param(0, 1, False, id='0-notCallable'),
 ))
 def test_is_arity(n: int, func: Callable[..., Any], expected: bool | None) -> None:
 	assert is_arity(n, func) is expected, messageTestFailure(is_arity(n, func), expected, is_arity.__name__, n, func)
+
+@pytest.mark.parametrize('func, expected', (
+	pytest.param(signatureX, Signature([Parameter('x', Parameter.POSITIONAL_OR_KEYWORD, annotation='object')], return_annotation='None'), id='signatureX'),
+	pytest.param(partitionby, Signature([Parameter('func', Parameter.POSITIONAL_OR_KEYWORD), Parameter('seq', Parameter.POSITIONAL_OR_KEYWORD)]), id='partitionby'),
+	pytest.param(max, None, id='max'),
+	pytest.param(gmtime, None, id='gmtime'),
+	pytest.param(1, None, id='notCallable'),
+))
+def test_signature_or_spec(func: Callable[..., Any], expected: Signature | None) -> None:
+	assertEqualTo(signature_or_spec(func), expected, signature_or_spec.__name__, func)
+
+@pytest.mark.parametrize('answerSignature, expected', (
+	pytest.param(partial(num_required_args, signatureEmpty), 1, id='num_required_args'),
+	pytest.param(partial(has_varargs, signatureArgs), False, id='has_varargs'),
+	pytest.param(partial(has_keywords, signatureKwargs), False, id='has_keywords'),
+	pytest.param(partial(is_arity, 1, signatureEmpty), True, id='is_arity'),
+	pytest.param(partial(is_valid_args, signatureEmpty, (1,), {}), True, id='is_valid_args'),
+	pytest.param(partial(is_partial_args, signatureEmpty, (1,), {}), True, id='is_partial_args'),
+	pytest.param(partial(num_required_args, gmtime), 1, id='num_required_args-gmtime'),
+	pytest.param(partial(has_varargs, gmtime), False, id='has_varargs-gmtime'),
+	pytest.param(partial(has_keywords, gmtime), False, id='has_keywords-gmtime'),
+	pytest.param(partial(is_arity, 1, gmtime), True, id='is_arity-gmtime'),
+	pytest.param(partial(is_valid_args, gmtime, (), {}), False, id='is_valid_args-gmtime'),
+	pytest.param(partial(is_partial_args, gmtime, (), {}), True, id='is_partial_args-gmtime'),
+))
+def test_sigspec(answerSignature: partial[bool | int | None], expected: bool | int) -> None:
+	"""The signature that the caller supplies replaces the signature of the callable, whose own answer always differs.
+
+	(AI generated docstring)
+	"""
+	sigspec: Signature = Signature([Parameter('x', Parameter.POSITIONAL_OR_KEYWORD)])
+	answer: bool | int | None = answerSignature(sigspec=sigspec)
+	assertEqualTo((answer, type(answer)), (expected, type(expected)), repr(answerSignature.func), *answerSignature.args, sigspec=sigspec)

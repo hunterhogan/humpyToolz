@@ -1,7 +1,7 @@
 """Callables that exist to carry one signature each, named by their parameters; every body returns `None`."""
 from __future__ import annotations
 
-from typing import ClassVar, override
+from typing import Any, ClassVar, override
 
 def signatureEmpty() -> None:
 	return None
@@ -41,6 +41,23 @@ def signatureXKeywordOnly(*, x: object) -> None:
 
 def signatureLikePartial(func: object, /, *args: object, **keywords: object) -> None:
 	return None
+
+class CallableSignatureWrong:
+	"""Callable whose `__signature__` is not a `Signature`, so `inspect.signature` raises `TypeError` instead of `ValueError`.
+
+	(AI generated docstring)
+	"""
+
+	__signature__: ClassVar[Any] = 34
+
+	def __call__(self) -> None:
+		return None
+
+	@override
+	def __repr__(self) -> str:
+		return f'{type(self).__name__}()'
+
+signatureWrong: CallableSignatureWrong = CallableSignatureWrong()
 
 class CallableXUnhashable:
 	"""Callable with the signature of `signatureX` whose instances have no hash.
