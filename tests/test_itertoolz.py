@@ -9,13 +9,15 @@ from collections import Counter, deque, UserList
 from collections.abc import Iterator
 from functools import partial, reduce
 from humpyToolz.dicttoolz import valmap
-from humpyToolz.functoolz import identity
+from humpyToolz.functoolz import do, identity
 from humpyToolz.itertoolz import (
 	accumulate, concat, concatv, cons, count, diff, drop, first, frequencies, get, groupby, interleave, interpose, isdistinct, isiterable,
 	iterate, join, last, mapcat, merge_sorted, no_pad, nth, partition, partition_all, peek, peekn, pluck, random_sample, reduceby, remove,
-	second, sliding_window, tail, take, take_nth, topk, unique)
+	rest, second, sliding_window, tail, take, take_nth, topk, unique)
 from humpyToolz.utils import no_default
+from hunterMakesPy import raiseIfNone
 from hypothesis import given, strategies
+from inspect import currentframe
 from operator import add, itemgetter, mul, neg, sub
 from pickle import dumps, loads
 from random import Random
@@ -25,12 +27,15 @@ from tests.dataSamples.equality import equalsEveryString
 from tests.dataSamples.iterables import boxOfIterablesPrimes, IterableNotSequence, IteratorRaises, messageSensorDisconnected, tuplePrimes
 from typing import TYPE_CHECKING
 import heapq
+import humpyToolz.curried
 import itertools
 import more_itertools
 import pytest
+import sys
 
 if TYPE_CHECKING:
 	from collections.abc import Callable, Hashable, Iterable, Sequence
+	from hunterMakesPy import CallableFunction
 	from typing import Any
 
 noDefaultUnpickled: str = loads(dumps(no_default))
@@ -116,6 +121,19 @@ def test_diffError(seqs: tuple[Iterable[Any], ...], expected: type[Exception], m
 	with pytest.raises(expected, match=match):
 		list(diff(*seqs))
 
+@pytest.mark.parametrize('seqs, expected', (
+	pytest.param(([2, 13], [3, 13], [5, 17]), [2, 3, 5, 13, 13, 17], id='threeSequences'),
+	pytest.param(([2, 13], [2, 13], [3, 13], [5, 13]), [2, 2, 3, 5, 13, 13, 13, 13], id='fourSequences'),
+))
+def test_diffKeyCalls(seqs: tuple[list[int], ...], expected: list[int]) -> None:
+	log: list[int] = []
+	deque(diff(*seqs, key=partial(do, log.append)), 0)
+	assertEqualTo(log, expected, diff.__name__, *seqs, key=log.append)
+
+def test_diffKeyError() -> None:
+	with pytest.raises(ValueError, match="invalid literal for int\\(\\) with base 10: 'bad'"):
+		list(diff(['1'], ['2'], ['bad'], key=int))
+
 @pytest.mark.parametrize('seq', boxOfIterablesPrimes)
 @pytest.mark.parametrize('n, expected', (
 	pytest.param(0, tuplePrimes, id='items0'),
@@ -136,6 +154,19 @@ def test_first(seq: Iterable[int]) -> None:
 @pytest.mark.parametrize('seq', boxOfIterablesPrimes)
 def test_second(seq: Iterable[int]) -> None:
 	assertEqualTo(second(seq), 3, second.__name__, seq)
+
+@pytest.mark.parametrize('seq', boxOfIterablesPrimes)
+def test_rest(seq: Iterable[int]) -> None:
+	itemsRest: Iterator[int] = rest(seq)
+	assert isinstance(itemsRest, Iterator), messageTestFailure(type(itemsRest), Iterator, rest.__name__, seq)
+	assertEqualTo(tuple(itemsRest), (3, 5, 7, 11, 13, 17), rest.__name__, seq)
+
+def test_restEmpty() -> None:
+	assertEqualTo(tuple(rest(())), (), rest.__name__, ())
+
+def test_restError() -> None:
+	with pytest.raises(TypeError, match="'NoneType' object is not iterable"):
+		rest(None)  # pyrefly: ignore[bad-argument-type] # ty: ignore[invalid-argument-type]
 
 @pytest.mark.parametrize('seq', boxOfIterablesPrimes)
 def test_last(seq: Iterable[int]) -> None:
@@ -540,12 +571,12 @@ def test_take_nth(n: int, seq: Iterable[int], expected: tuple[int, ...]) -> None
 	assert isinstance(itemsTaken, Iterator), messageTestFailure(type(itemsTaken), Iterator, take_nth.__name__, n, seq)
 	assertEqualTo(tuple(itemsTaken), expected, take_nth.__name__, n, seq)
 
-@pytest.mark.parametrize('function', (drop, tail, take, take_nth))
+@pytest.mark.parametrize('function', (drop, peekn, tail, take, take_nth))
 @pytest.mark.parametrize('n, seq, expected, match', (
 	pytest.param(None, tuplePrimes, TypeError, "'NoneType' object cannot be interpreted as an integer", id='countNone'),
 	pytest.param(1, None, TypeError, "'NoneType' object is not iterable", id='seqNone'),
 ))
-def test_positionalError(function: Callable[[int, Iterable[int]], Iterable[int]], n: int, seq: Iterable[int], expected: type[Exception], match: str) -> None:
+def test_positionalError(function: Callable[[int, Iterable[int]], Iterable[Any]], n: int, seq: Iterable[int], expected: type[Exception], match: str) -> None:
 	with pytest.raises(expected, match=match):
 		list(function(n, seq))
 
@@ -558,6 +589,17 @@ def test_positionalError(function: Callable[[int, Iterable[int]], Iterable[int]]
 	pytest.param(2, neg, (2, 3), id='largest2-neg'),
 ))
 def test_topk(k: int, seq: Iterable[int], key: Callable[[int], int] | None, expected: tuple[int, ...]) -> None:
+	assertEqualTo(topk(k, seq, key), expected, topk.__name__, k, seq, key)
+
+@pytest.mark.parametrize('seq', boxOfIterablesPrimes)
+@pytest.mark.parametrize('k, key, expected', (
+	pytest.param(sys.maxsize + 1, None, (17, 13, 11, 7, 5, 3, 2), id='maxsizePlus1'),
+	pytest.param(2**70, None, (17, 13, 11, 7, 5, 3, 2), id='2上70'),
+	pytest.param(sys.maxsize + 1, neg, tuplePrimes, id='maxsizePlus1-neg'),
+	pytest.param(-sys.maxsize - 2, None, (), id='minimumLess1'),
+	pytest.param(-2**70, neg, (), id='negative2上70-neg'),
+))
+def test_topkMaxsize(k: int, seq: Iterable[int], key: Callable[[int], int] | None, expected: tuple[int, ...]) -> None:
 	assertEqualTo(topk(k, seq, key), expected, topk.__name__, k, seq, key)
 
 @pytest.mark.parametrize('k, seq, key, expected', (
@@ -589,3 +631,129 @@ def test_topkError(k: int, seq: Iterable[int], expected: type[Exception], match:
 @given(seq=strategies.lists(strategies.integers(-8, 8), max_size=34))
 def test_groupbyGenerated(seq: list[int]) -> None:
 	assertEqualTo(valmap(len, groupby(isEven, seq)), dict(Counter(map(isEven, seq))), groupby.__name__, isEven, seq)
+
+markParametrizeSequences: pytest.MarkDecorator = pytest.mark.parametrize('seq', (
+	pytest.param([2, 3, 5, 7], id='listPrimes'),
+	pytest.param((2, 3, 5, 7), id='tuplePrimes'),
+	pytest.param('NESW', id='stringCompass'),
+	pytest.param(b'NESW', id='bytesCompass'),
+	pytest.param(bytearray(b'NESW'), id='bytearrayCompass'),
+	pytest.param(range(2, 7), id='range2to6'),
+	pytest.param(UserList((2, 3, 5, 7)), id='UserListPrimes'),
+))
+
+markParametrizeIterators: pytest.MarkDecorator = pytest.mark.parametrize('seq', (
+	pytest.param(dict.fromkeys(tuplePrimes), id='dictionaryKeysPrimes'),
+	pytest.param(IterableNotSequence(tuplePrimes), id='IterableNotSequencePrimes'),
+))
+
+markParametrizeAboveMaxsize: pytest.MarkDecorator = pytest.mark.parametrize('n', (sys.maxsize + 1, 2**70), ids=('maxsizePlus1', '2上70'))
+
+@pytest.mark.parametrize('seq', boxOfIterablesPrimes)
+@markParametrizeAboveMaxsize
+@pytest.mark.parametrize('function, expected', (
+	pytest.param(drop, (), id='drop'),
+	pytest.param(take, tuplePrimes, id='take'),
+	pytest.param(take_nth, (2,), id='take_nth'),
+))
+def test_positionalMaxsize(function: CallableFunction[[int, Iterable[int]], Iterator[int]], n: int, seq: Iterable[int], expected: tuple[int, ...]) -> None:
+	with pytest.warns(UserWarning, match='cannot count higher than `sys.maxsize`') as warningsRecorded:
+		items: Iterator[int] = function(n, seq)
+	assertEqualTo(len(warningsRecorded), 1, function.__name__, n, seq)
+	assertEqualTo(tuple(items), expected, function.__name__, n, seq)
+
+@pytest.mark.parametrize('seq', boxOfIterablesPrimes)
+@markParametrizeAboveMaxsize
+def test_peeknMaxsize(n: int, seq: Iterable[int]) -> None:
+	with pytest.warns(UserWarning, match='cannot count higher than `sys.maxsize`') as warningsRecorded:
+		items, seqPeeked = peekn(n, seq)
+	assertEqualTo(len(warningsRecorded), 1, peekn.__name__, n, seq)
+	assertEqualTo((items, tuple(seqPeeked)), (tuplePrimes, tuplePrimes), peekn.__name__, n, seq)
+
+@markParametrizeIterators
+@markParametrizeAboveMaxsize
+def test_nthMaxsizeIterator(n: int, seq: Iterable[int]) -> None:
+	with pytest.warns(UserWarning, match='cannot count higher than `sys.maxsize`') as warningsRecorded, pytest.raises(StopIteration) as failure:
+		nth(n, seq)
+	assertEqualTo([(warningsRecorded[0].filename, warningsRecorded[0].lineno), len(warningsRecorded)]
+		, [(__file__, failure.tb.tb_lineno), 1], nth.__name__, n, seq)
+
+@pytest.mark.filterwarnings('error')
+def test_nthMaxsizeSequence() -> None:
+	assertEqualTo(nth(2**64, range(2**70)), 2**64, nth.__name__, 2**64, range(2**70))
+
+@pytest.mark.filterwarnings('error')
+@markParametrizeSequences
+@markParametrizeAboveMaxsize
+def test_nthMaxsizeSequenceError(n: int, seq: Sequence[Any]) -> None:
+	with pytest.raises(IndexError):
+		nth(n, seq)
+
+@pytest.mark.parametrize('function', (tail, humpyToolz.curried.tail), ids=('tail', 'curriedTail'))
+@pytest.mark.parametrize('seq', (*markParametrizeIterators.args[1], pytest.param(deque(tuplePrimes), id='dequePrimes')))
+@markParametrizeAboveMaxsize
+def test_tailMaxsizeIterator(function: Callable[[int, Iterable[int]], Sequence[int]], n: int, seq: Iterable[int]) -> None:
+	with pytest.warns(UserWarning, match='cannot count higher than `sys.maxsize`') as warningsRecorded:
+		itemsLast: Sequence[int] = function(n, seq)
+	assertEqualTo(len(warningsRecorded), 1, tail.__name__, n, seq)
+	assertEqualTo((itemsLast, type(itemsLast)), (tuplePrimes, tuple), tail.__name__, n, seq)
+
+@pytest.mark.filterwarnings('error')
+@pytest.mark.parametrize('function', (tail, humpyToolz.curried.tail), ids=('tail', 'curriedTail'))
+@markParametrizeSequences
+@markParametrizeAboveMaxsize
+def test_tailMaxsizeSequence(function: Callable[[int, Sequence[Any]], Sequence[Any]], n: int, seq: Sequence[Any]) -> None:
+	itemsLast: Sequence[Any] = function(n, seq)
+	assertEqualTo((itemsLast, type(itemsLast)), (seq, type(seq)), tail.__name__, n, seq)
+
+@pytest.mark.filterwarnings('error')
+@pytest.mark.parametrize('seq', boxOfIterablesPrimes)
+@pytest.mark.parametrize('function, expected', (
+	pytest.param(drop, (), id='drop'),
+	pytest.param(tail, tuplePrimes, id='tail'),
+	pytest.param(take, tuplePrimes, id='take'),
+	pytest.param(take_nth, (2,), id='take_nth'),
+))
+def test_positionalMaxsizeExact(function: CallableFunction[[int, Iterable[int]], Iterable[int]], seq: Iterable[int], expected: tuple[int, ...]) -> None:
+	assertEqualTo(tuple(function(sys.maxsize, seq)), expected, function.__name__, sys.maxsize, seq)
+
+@pytest.mark.filterwarnings('error')
+@pytest.mark.parametrize('seq', boxOfIterablesPrimes)
+def test_peeknMaxsizeExact(seq: Iterable[int]) -> None:
+	items, seqPeeked = peekn(sys.maxsize, seq)
+	assertEqualTo((items, tuple(seqPeeked)), (tuplePrimes, tuplePrimes), peekn.__name__, sys.maxsize, seq)
+
+@pytest.mark.filterwarnings('error')
+@markParametrizeIterators
+def test_nthMaxsizeExactError(seq: Iterable[int]) -> None:
+	with pytest.raises(StopIteration):
+		nth(sys.maxsize, seq)
+
+@pytest.mark.parametrize('function', (
+	pytest.param(drop, id='drop'),
+	pytest.param(peekn, id='peekn'),
+	pytest.param(tail, id='tail'),
+	pytest.param(take, id='take'),
+	pytest.param(take_nth, id='take_nth'),
+	pytest.param(humpyToolz.curried.drop, id='curriedDrop'),
+	pytest.param(humpyToolz.curried.peekn, id='curriedPeekn'),
+	pytest.param(humpyToolz.curried.tail, id='curriedTail'),
+	pytest.param(humpyToolz.curried.take, id='curriedTake'),
+	pytest.param(humpyToolz.curried.take_nth, id='curriedTake_nth'),
+))
+def test_warningMaxsizeCaller(function: Callable[[int, Iterable[int]], Any]) -> None:
+	with pytest.warns(UserWarning) as warningsRecorded:
+		lineno, _items = raiseIfNone(currentframe()).f_lineno, function(sys.maxsize + 1, IterableNotSequence(tuplePrimes))
+	assertEqualTo((warningsRecorded[0].filename, warningsRecorded[0].lineno), (__file__, lineno), 'humpyToolz.itertoolz', function)
+
+@markParametrizeIterators
+@pytest.mark.parametrize('function, match', (
+	pytest.param(drop, 'islice\\(\\) must be', id='drop'),
+	pytest.param(nth, 'must be positive when indexing an iterator', id='nth'),
+	pytest.param(peekn, 'islice\\(\\) must be', id='peekn'),
+	pytest.param(take, 'islice\\(\\) must be', id='take'),
+	pytest.param(take_nth, 'islice\\(\\) must be', id='take_nth'),
+))
+def test_positionalNegativeError(function: Callable[[int, Iterable[int]], Any], seq: Iterable[int], match: str) -> None:
+	with pytest.raises(ValueError, match=match):
+		function(-2**70, seq)
