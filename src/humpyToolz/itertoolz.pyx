@@ -262,7 +262,7 @@ cpdef object tail(object n, object seq):
 	n = index(n)
 	if PySequence_Check(seq) and PyMapping_Check(seq) and not isinstance(seq, Mapping):
 		return seq[max(0, len(seq) - n):]
-	return tuple(deque(seq, limitToMaxsize(n)))
+	return tuple(deque(seq, limitToMaxsize(max(-1, n))))
 
 cpdef object drop(object n, object seq):
 	"""The sequence following the first n elements
@@ -547,7 +547,7 @@ cpdef dict reduceby(object key, object binop, object seq, object init='__no__def
 			_reduceby_core(d, keyval, item, binop, init, skip_init, call_init)
 	return d
 
-cpdef object sliding_window(Py_ssize_t n, object seq):
+cpdef object sliding_window(object n, object seq):
 	"""A sequence of overlapping subsequences
 
 	>>> list(sliding_window(2, [1, 2, 3, 4]))
@@ -560,7 +560,7 @@ cpdef object sliding_window(Py_ssize_t n, object seq):
 	>>> list(map(mean, sliding_window(2, [1, 2, 3, 4])))
 	[1.5, 2.5, 3.5]
 	"""
-	return more_itertools.sliding_window(seq, n)
+	return more_itertools.sliding_window(seq, limitToMaxsize(index(n)))
 
 no_pad = '__no__pad__'
 
