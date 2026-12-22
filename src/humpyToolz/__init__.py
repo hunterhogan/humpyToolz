@@ -1,3 +1,37 @@
+"""Work with iterators, mappings, and functions through typed functions that Cython compiles.
+
+(AI generated docstring)
+
+You can import every public function from `humpyToolz` itself. The functions from toolz and cytoolz
+keep their names. `humpyToolz` adds functions that test membership and order, exclude items by
+position, and look up a key by its value.
+
+Some names are aliases of functions that already exist. `filter`, `map`, and `sorted` are the
+builtins, `partial` and `reduce` come from `functools`, and `humpyToolz.itertoolz` names its aliases
+of `itertools`, `heapq`, and `more_itertools`. `comp` is `compose`.
+
+`flip` and `memoize` are curried, so you can call each one with only some of its arguments.
+
+Modules
+-------
+dicttoolz
+	Create new mappings from existing mappings.
+functoolz
+	Compose, curry, and cache functions, and pass values through them.
+itertoolz
+	Select, group, combine, and count the items of iterables.
+recipes
+	Count and partition the items of an iterable by a key.
+theTypes
+	Describe the types of values in the annotations of `humpyToolz`.
+utils
+	Compile Cython code against `humpyToolz`, and test for exceptions.
+
+Subpackages
+-----------
+curried
+	Import the same functions in a form that accepts some of the arguments now and the rest later.
+"""
 from __future__ import annotations
 
 from . import functoolz
