@@ -12,7 +12,7 @@ from hypothesis import given, strategies
 from inspect import Parameter, Signature, signature
 from operator import add, attrgetter, itemgetter, mul, neg
 from tests import assertEqualTo, messageTestFailure
-from tests.dataSamples.callables import addCurried, isEven, keyIgnoresKeywords, scaleSum
+from tests.dataSamples.callables import addCurried, isEven, keyIgnoresKeywords, pairAccumulated, scaleSum
 from typing import TYPE_CHECKING
 import builtins
 import humpyToolz.curried
@@ -230,7 +230,9 @@ def test_exceptsName(exc: type[Exception] | tuple[type[Exception], ...], expecte
 	pytest.param(isEven, {}, None, (), {'integer': 3}, False, id='isEven-integer'),
 	pytest.param(addCurried.func, {(): 13}, None, (), {'augend': 9, 'addend': 2}, 11, id='addCurried-augend-addend'),
 	pytest.param(addCurried.func, {(9,): 13}, None, (9,), {'addend': 2}, 11, id='addCurried-9-addend'),
-	pytest.param(addCurried.func, {((9,), frozenset({('addend', 2)})): 13}, None, (9,), {'addend': 2}, 13, id='addCurried-9-addendCached'),
+	pytest.param(addCurried.func, {((9,), frozenset({('addend', 2)})): 13}, None, (9,), {'addend': 2}, 11, id='addCurried-9-addend-argumentsAlike'),
+	pytest.param(isEven, {(None, frozenset({('integer', 3)})): 13}, None, (), {'integer': 3}, False, id='isEven-integer-argumentAlike'),
+	pytest.param(scaleSum, {((1, 2), frozenset({('a', 1)})): 13}, None, (1, 2), {'a': 1}, 13, id='scaleSum-a1Cached'),
 ))
 def test_memoize(func: Callable[..., Any], cache: dict[Any, Any], key: Callable[..., Any] | None, args: tuple[Any, ...], kwargs: dict[str, Any], expected: Any) -> None:
 	assertEqualTo(memoize(func, cache=dict(cache), key=key)(*args, **kwargs), expected, memoize.__name__, func, cache, key)
@@ -240,6 +242,23 @@ def test_memoizeStores() -> None:
 	cache: dict[Any, Any] = {}
 	memoize(add, cache=cache)(1, 2)
 	assertEqualTo(cache, {(1, 2): 3}, memoize.__name__, add, cache)
+
+# Each call of `pairAccumulated` returns a new tuple, so an identical result comes from the cache.
+def test_memoizeKeywords() -> None:
+	func: Callable[..., Any] = memoize(pairAccumulated)
+	expected: tuple[int, int] = func(1, item=2)
+	assert func(1, item=2) is expected, messageTestFailure(func(1, item=2), expected, memoize.__name__, pairAccumulated)
+
+# Reference: Python raises `TypeError` for these calls of the function without `memoize`.
+@pytest.mark.parametrize('args, kwargs, match', (
+	pytest.param((), {}, 'missing 1 required positional argument', id='empty'),
+	pytest.param((3, 4), {}, 'takes 1 positional argument but 2 were given', id='3-4'),
+	pytest.param((3,), {'integer': 4}, 'multiple values for argument', id='3-integer'),
+))
+def test_memoizeError(args: tuple[Any, ...], kwargs: dict[str, Any], match: str) -> None:
+	func: Callable[..., Any] = memoize(isEven, cache={3: 13, (3, 4): 13, (): 13})
+	with pytest.raises(TypeError, match=match):
+		func(*args, **kwargs)
 
 # Reference: upstream toolz's test suite, for the metadata of the wrapper.
 @pytest.mark.parametrize('attribute, expected', (

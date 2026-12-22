@@ -38,6 +38,9 @@ Read [README.md](README.md) first. It covers the package, tests, CI, and release
   class: `python factory/signatureStubs.py`.
 - `curry` computes `_has_unknown_args` once, the first time a call raises `TypeError`, because a callable with several
   signatures has no single `_sigspec` to remember.
+- `memoize` keys a call without keywords by `args`, or by the argument itself for a unary function, as its docstring says.
+  When no parameter has a default, the key of a call with keywords starts with the class `_memoize`, so that it cannot equal
+  the arguments of another call.
 - `src/humpyToolz/__init__.py` wraps `flip` and `memoize` in `curry` and re-exports them, but keeps static imports
   under `TYPE_CHECKING`. Keep `comp is compose`.
 - `curried/_curryFactory.py` owns the curried bindings. `curried/operator.py` curries every function of the
