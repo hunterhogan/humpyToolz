@@ -1,28 +1,38 @@
 from __future__ import annotations
 
-from astToolkit import Be, dump, Grab, Make, NodeChanger, NodeTourist, Then
+from collections import deque
+from Cython.Compiler.TreeFragment import parse_from_strings
+from Cython.Compiler.Visitor import TreeVisitor
+from astToolkit import Be, DOT, dump, Grab, Make, NodeChanger, NodeTourist, Then
 from astToolkit.filesystem import parsePathFilename2astModule, write_astModule
 from hunterMakesPy import PackageSettings, raiseIfNone
-from humpyToolz import complement
+from humpyToolz import complement, compose, groupby as toolz_groupby
+from humpyToolz._signatures import getSignaturePython
 from importlib import import_module
-from itertools import chain, compress, groupby, repeat
+from inspect import Parameter, Signature
+from itertools import chain, filterfalse, groupby, repeat, starmap
 from more_itertools import unique_everseen
 from operator import attrgetter, not_
+from platform import python_version
 from typeshed_client import finder
-from typing import TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
+from urllib.request import urlopen
+import ast
 import astToolkit
+import re
 
 if TYPE_CHECKING:
-	from collections.abc import Callable, Iterable, Iterator
-	from pathlib import Path
-	import ast
+	from collections.abc import Iterable, Iterator
+	from Cython.Compiler.Nodes import CArgDeclNode, CClassDefNode, DefNode, Node, PyArgDeclNode
 
-boxOfModulesTypeshed: tuple[str, ...] = ('builtins', 'functools', 'itertools')
+boxOfModulesStandard: tuple[str, ...] = ('builtins', 'functools', 'itertools')
 identifierPackageStubs: str = '_signatureStubs'
 packageSettings: PackageSettings = PackageSettings(identifierPackageFALLBACK='humpyToolz')
 
 astAttributeOverload: ast.Attribute = Make.Attribute(Make.Name('typing'), 'overload')
 astConstantEllipsis: ast.Constant = Make.Constant(...)
+
+lookupArgumentClinic: dict[str, str] = {'str': 'Objects/unicodeobject.c'}
 
 class IfThis(astToolkit.IfThis):
 
@@ -71,10 +81,9 @@ def makeConstructorStub(astClassDef: ast.ClassDef) -> list[ast.stmt]:
 	NodeChanger(Be.arguments.posonlyargsIs(bool), Grab.posonlyargsAttribute(Grab.index(0, Then.removeIt))).visit(astClassDef)
 	return astClassDef.body
 
-def makeSignatureStubs(astModule: ast.Module, isIdentifierKept: Callable[[str], bool]) -> ast.Module:
+def makeSignatureStubs(astModule: ast.Module) -> ast.Module:
 	NodeChanger(Be.ClassDef, makeConstructorStub).visit(astModule)
 	NodeChanger(Be.AsyncFunctionDef, makeFunctionDefSynchronous).visit(astModule)
-	NodeChanger(Be.FunctionDef.nameIs(complement(isIdentifierKept)), Then.removeIt).visit(astModule)
 	NodeChanger(IfThis.isAnyOf(IfThis.isStatementWithoutSignature, IfThis.isIfWithoutSignature), Then.removeIt).visit(astModule)
 
 	NodeChanger(Be.arg, Grab.annotationAttribute(Then.replaceWith(None))).visit(astModule)
@@ -93,33 +102,142 @@ def makeSignatureStubs(astModule: ast.Module, isIdentifierKept: Callable[[str], 
 	NodeChanger(Be.Module, Grab.bodyAttribute([Make.Import('sys'), Make.Import('typing')].__add__)).visit(astModule)
 	return astModule
 
-def getIdentifiersClass(identifierModule: str) -> frozenset[str]:
-	module: object = import_module(identifierModule)
-	boxOfIdentifiers: list[str] = dir(module)
-	return frozenset(compress(boxOfIdentifiers, map(isinstance, map(getattr, repeat(module), boxOfIdentifiers), repeat(type))))
+class Constructors(TreeVisitor):
+	"""Collect the signature of each public compiled class in a Cython module from its `__cinit__`.
 
-def getPathFilenameTypeshed(identifierModule: str) -> Path:
-	return raiseIfNone(finder.get_stub_file(identifierModule))
+	(AI generated docstring)
+	"""
 
-def writeSignatureStub(identifierModule: str, pathFilenameStub: Path, isIdentifierKept: Callable[[str], bool]) -> str:
-	identifierStub: str = identifierModule.rpartition('.')[2]
-	write_astModule(makeSignatureStubs(parsePathFilename2astModule(pathFilenameStub), isIdentifierKept)
-		, packageSettings.pathPackage / identifierPackageStubs / f'{identifierStub}.py')
-	return identifierStub
+	def __init__(self) -> None:
+		super().__init__()
+		self.lookupSignatures: dict[str, Signature] = {}
+		self.class_name: str = ''
+
+	def visit_Node(self, node: Node) -> None:
+		self.visitchildren(node)
+
+	def visit_CClassDefNode(self, node: CClassDefNode) -> None:
+		self.class_name = node.class_name
+		self.visitchildren(node)
+
+	def visit_DefNode(self, node: DefNode) -> None:
+		if node.name == '__cinit__' and not self.class_name.startswith('_'):
+			self.lookupSignatures[self.class_name] = makeSignatureConstructor(node)
+
+def makeParameterCython(argument: CArgDeclNode) -> Parameter:
+	kind: Any = Parameter.POSITIONAL_OR_KEYWORD
+	if argument.pos_only:
+		kind = Parameter.POSITIONAL_ONLY
+	elif argument.kw_only:
+		kind = Parameter.KEYWORD_ONLY
+	return Parameter(argument.declared_name(), kind, default=(argument.default and ...) or Parameter.empty)
+
+def makeParameterVariadic(argument: PyArgDeclNode | None, kind: Any) -> list[Parameter]:
+	if argument is None:
+		return []
+	return [Parameter(argument.name, kind)]
+
+def makeSignatureConstructor(node: DefNode) -> Signature:
+	boxOfParameters: list[Parameter] = list(map(makeParameterCython, node.args[1:]))
+	return Signature([
+		*filterfalse(isKeywordOnly, boxOfParameters)
+		, *makeParameterVariadic(node.star_arg, Parameter.VAR_POSITIONAL)
+		, *filter(isKeywordOnly, boxOfParameters)
+		, *makeParameterVariadic(node.starstar_arg, Parameter.VAR_KEYWORD)
+	])
+
+def isKeywordOnly(parameter: Parameter) -> bool:
+	return parameter.kind == parameter.KEYWORD_ONLY
+
+def hasDefault(parameter: Parameter) -> bool:
+	return parameter.default is not parameter.empty
+
+def make_arg(parameter: Parameter) -> ast.arg:
+	return Make.arg(parameter.name)
+
+def makeKeywordDefault(parameter: Parameter) -> ast.expr | None:
+	if hasDefault(parameter):
+		return astConstantEllipsis
+	return None
+
+def makeFunctionDef(name: str, sigspec: Signature) -> ast.FunctionDef:
+	lookupParameters: dict[Any, list[Parameter]] = toolz_groupby(attrgetter('kind'), sigspec.parameters.values())
+	boxOfPositionalOnly: list[Parameter] = lookupParameters.get(Parameter.POSITIONAL_ONLY, [])
+	boxOfPositional: list[Parameter] = lookupParameters.get(Parameter.POSITIONAL_OR_KEYWORD, [])
+	boxOfKeywordOnly: list[Parameter] = lookupParameters.get(Parameter.KEYWORD_ONLY, [])
+	return Make.FunctionDef(name, Make.arguments(
+		posonlyargs=list(map(make_arg, boxOfPositionalOnly))
+		, list_arg=list(map(make_arg, boxOfPositional))
+		, vararg=next(map(make_arg, lookupParameters.get(Parameter.VAR_POSITIONAL, [])), None)
+		, kwonlyargs=list(map(make_arg, boxOfKeywordOnly))
+		, kw_defaults=list(map(makeKeywordDefault, boxOfKeywordOnly))
+		, kwarg=next(map(make_arg, lookupParameters.get(Parameter.VAR_KEYWORD, [])), None)
+		, defaults=[astConstantEllipsis] * sum(map(hasDefault, chain(boxOfPositionalOnly, boxOfPositional)))
+	), [Make.Expr(astConstantEllipsis)])
+
+def makeSignatureStubsCython(source: str) -> ast.Module:
+	constructors: Constructors = Constructors()
+	constructors.visit(parse_from_strings('constructors', source))
+	return Make.Module(list(starmap(makeFunctionDef, constructors.lookupSignatures.items())))
+
+def makeFunctionDefClinic(name: str, source: str) -> ast.FunctionDef:
+	"""Convert the parameters of `name.__new__` from Argument Clinic, which CPython's C source contains, to a function definition.
+
+	(AI generated docstring)
+	"""
+	clinic: str = source.partition(f'\n{name}.__new__ as ')[2].partition('[clinic start generated code]')[0]
+	parameters: str = ', '.join(re.findall(r'^ {4}(\S.*)$', re.sub(r' as \w+', '', clinic), re.MULTILINE))
+	return raiseIfNone(NodeTourist(Be.FunctionDef, Then.extractIt).captureLastMatch(makeSignatureStubs(ast.parse(f'def {name}({parameters}): ...'))))
+
+def readSourceCPython(pathFilename: str) -> str:
+	with urlopen(f'https://raw.githubusercontent.com/python/cpython/v{python_version()}/{pathFilename}') as response:
+		return response.read().decode()
+
+def getNamesUnbranched(astModule: ast.Module) -> list[str]:
+	boxOfNamesBranched: list[str] = []
+	NodeTourist(Be.If, NodeTourist(Be.FunctionDef, compose(boxOfNamesBranched.append, DOT.name)).visit).visit(astModule)
+	return list(filterfalse(boxOfNamesBranched.__contains__, unique_everseen(map(DOT.name, filter(Be.FunctionDef, astModule.body)))))
+
+def getFunctionDefPython(identifierModule: str, name: str) -> ast.FunctionDef | None:
+	if name in lookupArgumentClinic:
+		return makeFunctionDefClinic(name, readSourceCPython(lookupArgumentClinic[name]))
+	sigspec: Signature | None = getSignaturePython(getattr(import_module(identifierModule), name, None))
+	if sigspec is None:
+		return None
+	return makeFunctionDef(name, sigspec)
+
+def makeSignatureStubsTypeshed(identifierModule: str) -> ast.Module:
+	"""Make the stubs of a standard module from Python's own signatures, and from typeshed where Python has none.
+
+	(AI generated docstring)
+
+	The interpreter that runs the generator speaks for every supported version of Python only when typeshed defines the callable
+	without a `sys.version_info` branch, so a callable with a branch keeps typeshed's signatures.
+	"""
+	astModule: ast.Module = makeSignatureStubs(parsePathFilename2astModule(raiseIfNone(finder.get_stub_file(identifierModule))))
+	boxOfFunctionDef: list[ast.FunctionDef] = list(filter(None, map(getFunctionDefPython, repeat(identifierModule), getNamesUnbranched(astModule))))
+	NodeChanger(Be.FunctionDef.nameIs(set(map(DOT.name, boxOfFunctionDef)).__contains__), Then.removeIt).visit(astModule)
+	astModule.body.extend(boxOfFunctionDef)
+	return astModule
+
+def makeSignatureStubsPackage(identifierModule: str) -> ast.Module:
+	return makeSignatureStubsCython((packageSettings.pathPackage / f'{identifierModule}.pyx').read_text(encoding='utf-8'))
+
+def writeSignatureStub(identifierStub: str, astModule: ast.Module) -> None:
+	write_astModule(astModule, packageSettings.pathPackage / identifierPackageStubs / f'{identifierStub}.py')
 
 def writeSignatureStubs() -> None:
 	#=SIN= `sorted`: `Path.glob` yields in filesystem order, and the written modules must not change with the filesystem.
-	boxOfPathFilenameStubsPackage: list[Path] = sorted(packageSettings.pathPackage.glob('*.pyi'))
-	boxOfModulesPackage: list[str] = list(map(f'{packageSettings.identifierPackage}.{{}}'.format, map(attrgetter('stem'), boxOfPathFilenameStubsPackage)))
-	boxOfModules: list[str] = [*boxOfModulesTypeshed, *boxOfModulesPackage]
-	boxOfIdentifierStubs: list[str] = list(map(writeSignatureStub, boxOfModules
-		, [*map(getPathFilenameTypeshed, boxOfModulesTypeshed), *boxOfPathFilenameStubsPackage]
-		, [*repeat(str.isidentifier, len(boxOfModulesTypeshed)), *map(attrgetter('__contains__'), map(getIdentifiersClass, boxOfModulesPackage))]))
+	boxOfModulesPackage: list[str] = sorted(map(attrgetter('stem'), packageSettings.pathPackage.glob('*.pyx')))
+	boxOfIdentifierStubs: list[str] = [*boxOfModulesStandard, *boxOfModulesPackage]
+	deque(map(writeSignatureStub, boxOfIdentifierStubs
+		, chain(map(makeSignatureStubsTypeshed, boxOfModulesStandard), map(makeSignatureStubsPackage, boxOfModulesPackage))), maxlen=0)
 	write_astModule(Make.Module([
 		Make.ImportFrom('types', [Make.alias('ModuleType')])
 		, Make.ImportFrom(f'{packageSettings.identifierPackage}.{identifierPackageStubs}', list(map(Make.alias, boxOfIdentifierStubs)))
 		, Make.AnnAssign(Make.Name('lookupSignatureStubs', Make.Store()), Make.Subscript(Make.Name('dict'), Make.Tuple([Make.Name('str'), Make.Name('ModuleType')]))
-			, Make.Dict(list(map(Make.Constant, boxOfModules)), list(map(Make.Name, boxOfIdentifierStubs))))
+			, Make.Dict(list(map(Make.Constant, [*boxOfModulesStandard, *map(f'{packageSettings.identifierPackage}.{{}}'.format, boxOfModulesPackage)]))
+				, list(map(Make.Name, boxOfIdentifierStubs))))
 	]), packageSettings.pathPackage / identifierPackageStubs / '__init__.py', keepImportsUnused=True)
 
 if __name__ == '__main__':

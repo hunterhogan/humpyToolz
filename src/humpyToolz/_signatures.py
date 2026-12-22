@@ -24,34 +24,37 @@ def getLookupStubByIdentity() -> dict[int, Callable[..., Any]]:
 	lookupStubByIdentity.pop(id(None), None)
 	return lookupStubByIdentity
 
-@cache
-def getSignaturesStub(signatureStub: Callable[..., Any]) -> tuple[Signature, ...]:
-	return tuple(map(signature, get_overloads(signatureStub) or (signatureStub,)))
-
-def signature_or_spec(func: Callable[..., Any]) -> Signature | None:
-	signatureStub: Callable[..., Any] | None = getLookupStubByIdentity().get(id(func))
-	if signatureStub is not None:
-		boxOfSignatures: tuple[Signature, ...] = getSignaturesStub(signatureStub)
-		if len(boxOfSignatures) == 1:
-			return boxOfSignatures[0]
-		return None
+def getSignaturePython(func: Callable[..., Any]) -> Signature | None:
 	try:
 		return signature(func)
 	except (ValueError, TypeError):
 		return None
+
+@cache
+def getSignaturesStandard(func: Callable[..., Any], signatureStub: Callable[..., Any]) -> tuple[Signature, ...]:
+	sigspec: Signature | None = getSignaturePython(func)
+	if sigspec is not None:
+		return (sigspec,)
+	return tuple(map(signature, get_overloads(signatureStub) or (signatureStub,)))
 
 def getSignatures(func: Callable[..., Any], sigspec: Signature | None = None) -> tuple[Signature, ...] | None:
 	if sigspec is not None:
 		return (sigspec,)
 	signatureStub: Callable[..., Any] | None = getLookupStubByIdentity().get(id(func))
 	if signatureStub is not None:
-		return getSignaturesStub(signatureStub)
+		return getSignaturesStandard(func, signatureStub)
 	if not callable(func):
 		return ()
-	sigspec = signature_or_spec(func)
+	sigspec = getSignaturePython(func)
 	if sigspec is None:
 		return None
 	return (sigspec,)
+
+def signature_or_spec(func: Callable[..., Any]) -> Signature | None:
+	boxOfSignatures: tuple[Signature, ...] | None = getSignatures(func)
+	if boxOfSignatures is not None and len(boxOfSignatures) == 1:
+		return boxOfSignatures[0]
+	return None
 
 def agree(boxOfAnswers: Iterable[bool]) -> bool | None:
 	answers: frozenset[bool] = frozenset(boxOfAnswers)
@@ -90,7 +93,14 @@ def makeKeywordsBindable(sigspec: Signature, kwargs: Mapping[str, Any]) -> Mappi
 		return dissoc(kwargs, *map(attrgetter('name'), filter(isPositionalOnly, sigspec.parameters.values())))
 	return kwargs
 
+def hasKeywordsBindable(sigspec: Signature, kwargs: Mapping[str, Any]) -> bool:
+	return Parameter.VAR_KEYWORD in getKinds(sigspec) or kwargs.keys().isdisjoint(
+		map(attrgetter('name'), filter(isPositionalOnly, sigspec.parameters.values())))
+
 def bindsArguments(sigspec: Signature, args: tuple[Any, ...], kwargs: Mapping[str, Any]) -> bool:
+	#=SIN= Check before `bind`: from Python 3.12.4, it binds a keyword to a positional-only parameter that follows an omitted one.
+	if not hasKeywordsBindable(sigspec, kwargs):
+		return False
 	try:
 		sigspec.bind(*args, **makeKeywordsBindable(sigspec, kwargs))
 	except TypeError:
@@ -98,6 +108,9 @@ def bindsArguments(sigspec: Signature, args: tuple[Any, ...], kwargs: Mapping[st
 	return True
 
 def bindsArgumentsPartial(sigspec: Signature, args: tuple[Any, ...], kwargs: Mapping[str, Any]) -> bool:
+	#=SIN= Check before `bind_partial`: from Python 3.12.4, it binds a keyword to a positional-only parameter that follows an omitted one.
+	if not hasKeywordsBindable(sigspec, kwargs):
+		return False
 	try:
 		sigspec.bind_partial(*args, **makeKeywordsBindable(sigspec, kwargs))
 	except TypeError:

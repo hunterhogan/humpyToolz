@@ -66,13 +66,14 @@ jobs:
 
   # In the matrix above, pytest skips `test_signatureStubs.py`, because the `testing` group omits astToolkit.
   # Here a skip fails the job: pytest exits with 5 when it runs no test.
+  # Python 3.14 generates the checked-in modules, and another version can name positional-only parameters differently.
   signature-stubs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: '>=3.14'
+          python-version: '3.14'
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: pip install --upgrade "pip>=25.1"

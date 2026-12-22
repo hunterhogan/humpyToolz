@@ -221,10 +221,7 @@ cdef class curry:
 						https://toolz.readthedocs.io/en/latest/curry.html
 	"""
 
-	def __cinit__(self, *args, **kwargs):
-		if not args:
-			raise TypeError('__init__() takes at least 2 arguments (1 given)')
-		func, args = args[0], args[1:]
+	def __cinit__(self, func, /, *args, **kwargs):
 		if not PyCallable_Check(func):
 			raise TypeError("Input must be callable")
 
@@ -510,11 +507,11 @@ cdef class _memoize:
 		cdef object key
 		if self.key is not None:
 			key = self.key(args, kwargs)
-		elif self.is_unary:
-			key = args[0]
-		elif self.may_have_kwargs:
+		elif kwargs or self.may_have_kwargs:
 			key = (args or None,
 				   PyFrozenSet_New(kwargs.items()) if kwargs else None)
+		elif self.is_unary:
+			key = args[0]
 		else:
 			key = args
 
@@ -558,7 +555,10 @@ cdef class Compose:
 	__module__ = 'humpyToolz.functoolz'
 
 	def __cinit__(self, *funcs):
-		self.first = funcs[-1]
+		if funcs:
+			self.first = funcs[-1]
+		else:
+			self.first = identity
 		self.funcs = tuple(reversed(funcs[:-1]))
 
 	def __call__(self, *args, **kwargs):
@@ -604,6 +604,8 @@ cdef class Compose:
 	@property
 	def __signature__(self):
 		base = signature(self.first)
+		if not self.funcs:
+			return base
 		last = signature(self.funcs[-1])
 		return base.replace(return_annotation=last.return_annotation)
 

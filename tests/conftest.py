@@ -62,10 +62,10 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, exitstatu
 
 @pytest.fixture
 def pathPackageStubs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-	"""Return a directory with copies of the package's `*.pyi` stubs, which `factory.signatureStubs` takes for the package.
+	"""Return a directory with copies of the package's `*.pyx` sources, which `factory.signatureStubs` takes for the package.
 
 	(AI generated docstring)
 	"""
-	deque(map(copy, Path(str(importlib.resources.files('humpyToolz'))).glob('*.pyi'), repeat(tmp_path)), 0)
+	deque(map(copy, Path(str(importlib.resources.files('humpyToolz'))).glob('*.pyx'), repeat(tmp_path)), 0)
 	monkeypatch.setattr('factory.signatureStubs.packageSettings.pathPackage', tmp_path)
 	return tmp_path
