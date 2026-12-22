@@ -1,6 +1,8 @@
 # Instructions for agents
 
 Read [README.md](README.md) first. It covers the package, tests, CI, and releases.
+[semiotics.md](semiotics.md) defines the lexemes in the identifiers. Read it before you name something, and update it
+when you add a lexeme or change what one means.
 
 ## Rules for any change
 
