@@ -65,6 +65,8 @@ Read [README.md](README.md) first. It covers the package, tests, CI, and release
 
 ### Check a stub change
 
+CI checks `tests/typeAssertions_*.py` with ty and pyrefly. To add a permanent assertion, put it there. To explore:
+
 1. Write a scratch `typeAssertions_*.py` at the repository root. pytest and CI do not run it.
 2. Run `ty check` and `pyrefly check` on it.
 3. Swap in the stub from the comparison revision, run both checkers again, and compare.
@@ -74,6 +76,9 @@ Read [README.md](README.md) first. It covers the package, tests, CI, and release
 
 - `pytest` runs the root `tests` directory. The release workflow copies that directory into a temporary
   workspace and runs it against each installed wheel.
+- `tests/test_signatureStubs.py` needs astToolkit from the `development` group and Python 3.14 or later, and skips
+  without them. The `signature-stubs` job in CI runs it. It fails when a stub changed, or when a newer
+  `typeshed_client` has other signatures: run `python factory/signatureStubs.py`.
 - When you compare a compiled function with `toolz`, probe sliceable inputs and iterators separately: a compiled
   function can take a separate path for sliceable inputs, as `tail` does
   ([#160](https://github.com/hunterhogan/Z0Z_tools/issues/160)).

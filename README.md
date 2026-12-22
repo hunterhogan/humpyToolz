@@ -60,7 +60,8 @@ generator uses astToolkit, which requires Python 3.14 or later.
 python factory/signatureStubs.py
 ```
 
-Pull requests run pytest on Ubuntu for each supported Python version. The Dependency Tests workflow
+Pull requests run pytest on Ubuntu for each supported Python version. They also check that `_signatureStubs`
+is current, and check `tests/typeAssertions_*.py` with ty and pyrefly. The Dependency Tests workflow
 checks the minimum supported dependency versions. The release workflow builds platform wheels and
 tests each installed wheel against the root suite.
 
