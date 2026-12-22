@@ -14,7 +14,7 @@ from inspect import Parameter, Signature
 from itertools import chain, filterfalse, groupby, repeat, starmap
 from more_itertools import unique_everseen
 from operator import attrgetter, not_
-from platform import python_version
+from platform import python_version_tuple
 from typeshed_client import finder
 from typing import Any, TYPE_CHECKING
 from urllib.request import urlopen
@@ -34,7 +34,7 @@ astAttributeOverload: ast.Attribute = Make.Attribute(Make.Name('typing'), 'overl
 astConstantEllipsis: ast.Constant = Make.Constant(...)
 
 lookupArgumentClinic: dict[str, str] = {'str': 'Objects/unicodeobject.c'}
-lookupDocumentation: dict[str, str] = {'int': 'Doc/library/functions.rst'}
+lookupDocumentation: dict[str, str] = {'int': 'Doc/builtins/functions.rst'}
 
 class IfThis(astToolkit.IfThis):
 
@@ -227,7 +227,7 @@ def makeFunctionDefsDocumentation(name: str, source: str) -> list[ast.stmt]:
 		, re.findall(rf'^ *{name}\((.*)\)$', f'{name}({directive}', re.MULTILINE))))).body[2:]
 
 def readSourceCPython(pathFilename: str) -> str:
-	with urlopen(f'https://raw.githubusercontent.com/python/cpython/v{python_version()}/{pathFilename}') as response:
+	with urlopen(f'https://raw.githubusercontent.com/python/cpython/{".".join(python_version_tuple()[:2])}/{pathFilename}') as response:
 		return response.read().decode()
 
 def getNamesUnbranched(astModule: ast.Module) -> list[str]:
