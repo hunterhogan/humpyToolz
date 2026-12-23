@@ -9,7 +9,8 @@ humpyToolz is a typed fork of [cytoolz](https://github.com/pytoolz/cytoolz), the
 - **Type information:** each compiled module has a type stub, so an editor or a type checker knows the
   result of a call such as `groupby(len, names)`.
 - **Familiar names:** you can import the functions of toolz by the same names, such as `curry`, `get_in`,
-  and `pipe`.
+  and `pipe`. Some functions have a new name, such as `mapValue` for `valmap`, and the toolz name is an
+  [alias](https://github.com/hunterhogan/humpyToolz/blob/main/semiotics.md#aliases).
 - **More functions:** humpyToolz adds functions that test membership and order, exclude items by
   position, and find the key of a value.
 - **Less code:** a function that the standard library or `more-itertools` already provides is an alias
@@ -25,10 +26,10 @@ waits for it.
 
 ```python
 from humpyToolz import pipe
-from humpyToolz.curried import groupby, valmap
+from humpyToolz.curried import groupby, mapValue
 
 names = ['Alice', 'Bob', 'Charlie', 'Dan', 'Edith', 'Frank']
-assert pipe(names, groupby(len), valmap(sorted)) == {
+assert pipe(names, groupby(len), mapValue(sorted)) == {
   5: ['Alice', 'Edith', 'Frank'],
   3: ['Bob', 'Dan'],
   7: ['Charlie'],

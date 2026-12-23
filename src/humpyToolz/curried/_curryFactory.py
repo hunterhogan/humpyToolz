@@ -4,28 +4,30 @@ from __future__ import annotations
 import humpyToolz
 
 accumulate = humpyToolz.curry(humpyToolz.accumulate)
-assoc = humpyToolz.curry(humpyToolz.assoc)
 assoc_in = humpyToolz.curry(humpyToolz.assoc_in)
+associateKeyValue = humpyToolz.curry(humpyToolz.associateKeyValue)
 cons = humpyToolz.curry(humpyToolz.cons)
 countby = humpyToolz.curry(humpyToolz.countby)
-dissoc = humpyToolz.curry(humpyToolz.dissoc)
+dissociatePile = humpyToolz.curry(humpyToolz.dissociatePile)
 do = humpyToolz.curry(humpyToolz.do)
 drop = humpyToolz.curry(humpyToolz.drop)
 excepts = humpyToolz.curry(humpyToolz.excepts)
 filter = humpyToolz.curry(humpyToolz.filter)  # ruff: ignore[builtin-variable-shadowing]
+filterItem = humpyToolz.curry(humpyToolz.filterItem)
+filterKey = humpyToolz.curry(humpyToolz.filterKey)
+filterValue = humpyToolz.curry(humpyToolz.filterValue)
 get = humpyToolz.curry(humpyToolz.get)
 get_in = humpyToolz.curry(humpyToolz.get_in)
 groupby = humpyToolz.curry(humpyToolz.groupby)
 interpose = humpyToolz.curry(humpyToolz.interpose)
 isdistinct = humpyToolz.curry(humpyToolz.isdistinct)
-itemfilter = humpyToolz.curry(humpyToolz.itemfilter)
-itemmap = humpyToolz.curry(humpyToolz.itemmap)
 iterate = humpyToolz.curry(humpyToolz.iterate)
 join = humpyToolz.curry(humpyToolz.join)
-keyfilter = humpyToolz.curry(humpyToolz.keyfilter)
-keymap = humpyToolz.curry(humpyToolz.keymap)
 map = humpyToolz.curry(humpyToolz.map)  # ruff: ignore[builtin-variable-shadowing]
 mapcat = humpyToolz.curry(humpyToolz.mapcat)
+mapItem = humpyToolz.curry(humpyToolz.mapItem)
+mapKey = humpyToolz.curry(humpyToolz.mapKey)
+mapValue = humpyToolz.curry(humpyToolz.mapValue)
 nth = humpyToolz.curry(humpyToolz.nth)
 partial = humpyToolz.curry(humpyToolz.partial)
 partition = humpyToolz.curry(humpyToolz.partition)
@@ -45,6 +47,13 @@ take_nth = humpyToolz.curry(humpyToolz.take_nth)
 topk = humpyToolz.curry(humpyToolz.topk)
 unique = humpyToolz.curry(humpyToolz.unique)
 update_in = humpyToolz.curry(humpyToolz.update_in)
-valfilter = humpyToolz.curry(humpyToolz.valfilter)
-valmap = humpyToolz.curry(humpyToolz.valmap)
+
+assoc = associateKeyValue
+dissoc = dissociatePile
+itemfilter = filterItem
+itemmap = mapItem
+keyfilter = filterKey
+keymap = mapKey
+valfilter = filterValue
+valmap = mapValue
 del humpyToolz

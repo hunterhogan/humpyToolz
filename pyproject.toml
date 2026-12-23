@@ -237,7 +237,6 @@ re = "regex"
 # === OK_EDIT: path-sync hunterhogan ===
 
 [tool.ruff.lint.flake8-import-conventions.extend-aliases]
-"humpyToolz.assoc" = "associateKeyValue"
 "humpyToolz.curry" = "syntacticCurry"
 "humpyToolz.groupby" = "toolz_groupby"
 

@@ -7,19 +7,24 @@ from __future__ import annotations
 
 from copy import deepcopy
 from humpyToolz.dicttoolz import (
-	assoc, assoc_in, dissoc, get_in, itemfilter, itemmap, keyfilter, keymap, merge, merge_with, update_in, valfilter, valmap)
+	assoc_in, associateKeyValue, dissociatePile, filterItem, filterKey, filterValue, get_in, mapItem, mapKey, mapValue, merge, merge_with,
+	update_in)
 from humpyToolz.itertoolz import first
 from hypothesis import given, strategies
-from tests import assertEqualTo
+from tests import assertEqualTo, messageTestFailure
 from tests.dataSamples.callables import isEven, keyEvenValueLessThan4吗
 from tests.dataSamples.mappings import boxOfFactories, boxOfMappingKinds
 from threading import Lock
 from typing import TYPE_CHECKING
+import humpyToolz
+import humpyToolz.curried
+import humpyToolz.dicttoolz
 import pytest
 import sys
 
 if TYPE_CHECKING:
 	from collections.abc import Callable, Hashable, Mapping, MutableMapping, Sequence
+	from types import ModuleType
 	from typing import Any
 
 transaction: dict[str, Any] = {'name': 'Alice', 'purchase': {'items': ['Apple', 'Orange'], 'costs': [0.50, 1.25]}, 'credit card': '5555-1234-1234-1234'}
@@ -34,11 +39,11 @@ lockSensor: Lock = Lock()
 	pytest.param({'a': 1}, 'a', 3, {'a': 3}, id='keyPresent-a'),
 	pytest.param({'a': 1}, 'b', 3, {'a': 1, 'b': 3}, id='keyAbsent-b'),
 ))
-def test_assoc(mappingKind: Callable[[dict[Any, Any]], Mapping[Any, Any]], d: dict[Any, Any], key: Any, value: Any, factory: Callable[[], MutableMapping[Any, Any]], expected: dict[Any, Any]) -> None:
+def test_associateKeyValue(mappingKind: Callable[[dict[Any, Any]], Mapping[Any, Any]], d: dict[Any, Any], key: Any, value: Any, factory: Callable[[], MutableMapping[Any, Any]], expected: dict[Any, Any]) -> None:
 	mapping: Mapping[Any, Any] = mappingKind(d)
-	mappingUpdated: MutableMapping[Any, Any] = assoc(mapping, key, value, factory)
-	assertEqualTo((type(mappingUpdated), dict(mappingUpdated)), (type(factory()), expected), assoc.__name__, mapping, key, value, factory)
-	assertEqualTo(dict(mapping), d, assoc.__name__, mapping, key, value, factory)
+	mappingUpdated: MutableMapping[Any, Any] = associateKeyValue(mapping, key, value, factory)
+	assertEqualTo((type(mappingUpdated), dict(mappingUpdated)), (type(factory()), expected), associateKeyValue.__name__, mapping, key, value, factory)
+	assertEqualTo(dict(mapping), d, associateKeyValue.__name__, mapping, key, value, factory)
 
 @pytest.mark.parametrize('factory', boxOfFactories)
 @pytest.mark.parametrize('mappingKind', boxOfMappingKinds)
@@ -67,15 +72,15 @@ def test_assoc_in(mappingKind: Callable[[dict[Any, Any]], Mapping[Any, Any]], d:
 	pytest.param({'N': 0, 'E': 1, 'S': 2, 'W': 3, 'C': 4}, ('N',), {'E': 1, 'S': 2, 'W': 3, 'C': 4}, id='compass-removeOneFifth'),
 	pytest.param({'N': 0}, (), {'N': 0}, id='keysAbsent'),
 ))
-def test_dissoc(mappingKind: Callable[[dict[Any, Any]], Mapping[Any, Any]], d: dict[Any, Any], keys: tuple[Any, ...], factory: Callable[[], MutableMapping[Any, Any]], expected: dict[Any, Any]) -> None:
+def test_dissociatePile(mappingKind: Callable[[dict[Any, Any]], Mapping[Any, Any]], d: dict[Any, Any], keys: tuple[Any, ...], factory: Callable[[], MutableMapping[Any, Any]], expected: dict[Any, Any]) -> None:
 	mapping: Mapping[Any, Any] = mappingKind(d)
-	mappingReduced: MutableMapping[Any, Any] = dissoc(mapping, *keys, factory=factory)
-	assertEqualTo((type(mappingReduced), dict(mappingReduced)), (type(factory()), expected), dissoc.__name__, mapping, *keys, factory=factory)
-	assertEqualTo(dict(mapping), d, dissoc.__name__, mapping, *keys, factory=factory)
+	mappingReduced: MutableMapping[Any, Any] = dissociatePile(mapping, *keys, factory=factory)
+	assertEqualTo((type(mappingReduced), dict(mappingReduced)), (type(factory()), expected), dissociatePile.__name__, mapping, *keys, factory=factory)
+	assertEqualTo(dict(mapping), d, dissociatePile.__name__, mapping, *keys, factory=factory)
 
-def test_dissocError() -> None:
-	with pytest.raises(TypeError, match="dissoc\\(\\) got an unexpected keyword argument 'factoryy'"):
-		dissoc({'x': 1}, 'x', factoryy=dict)
+def test_dissociatePileError() -> None:
+	with pytest.raises(TypeError, match="dissociatePile\\(\\) got an unexpected keyword argument 'factoryy'"):
+		dissociatePile({'x': 1}, 'x', factoryy=dict)
 
 @pytest.mark.parametrize('mappingKind', boxOfMappingKinds)
 @pytest.mark.parametrize('keys, default, expected', (
@@ -111,33 +116,33 @@ def test_get_inError(keys: Sequence[Any], coll: Any, expected: type[Exception], 
 @pytest.mark.parametrize('predicate, d, expected', (
 	pytest.param(keyEvenValueLessThan4吗, {1: 2, 2: 3, 3: 4, 4: 5}, {2: 3}, id='keyEvenValueLessThan4'),
 ))
-def test_itemfilter(predicate: Callable[[tuple[Any, Any]], bool], mappingKind: Callable[[dict[Any, Any]], Mapping[Any, Any]], d: dict[Any, Any], factory: Callable[[], MutableMapping[Any, Any]], expected: dict[Any, Any]) -> None:
+def test_filterItem(predicate: Callable[[tuple[Any, Any]], bool], mappingKind: Callable[[dict[Any, Any]], Mapping[Any, Any]], d: dict[Any, Any], factory: Callable[[], MutableMapping[Any, Any]], expected: dict[Any, Any]) -> None:
 	mapping: Mapping[Any, Any] = mappingKind(d)
-	mappingFiltered: MutableMapping[Any, Any] = itemfilter(predicate, mapping, factory)
-	assertEqualTo((type(mappingFiltered), dict(mappingFiltered)), (type(factory()), expected), itemfilter.__name__, predicate, mapping, factory)
-	assertEqualTo(dict(mapping), d, itemfilter.__name__, predicate, mapping, factory)
+	mappingFiltered: MutableMapping[Any, Any] = filterItem(predicate, mapping, factory)
+	assertEqualTo((type(mappingFiltered), dict(mappingFiltered)), (type(factory()), expected), filterItem.__name__, predicate, mapping, factory)
+	assertEqualTo(dict(mapping), d, filterItem.__name__, predicate, mapping, factory)
 
 @pytest.mark.parametrize('factory', boxOfFactories)
 @pytest.mark.parametrize('mappingKind', boxOfMappingKinds)
 @pytest.mark.parametrize('func, d, expected', (
 	pytest.param(reversed, {'Alice': 10, 'Bob': 20}, {10: 'Alice', 20: 'Bob'}, id='reversed-accounts'),
 ))
-def test_itemmap(func: Callable[[tuple[Any, Any]], Any], mappingKind: Callable[[dict[Any, Any]], Mapping[Any, Any]], d: dict[Any, Any], factory: Callable[[], MutableMapping[Any, Any]], expected: dict[Any, Any]) -> None:
+def test_mapItem(func: Callable[[tuple[Any, Any]], Any], mappingKind: Callable[[dict[Any, Any]], Mapping[Any, Any]], d: dict[Any, Any], factory: Callable[[], MutableMapping[Any, Any]], expected: dict[Any, Any]) -> None:
 	mapping: Mapping[Any, Any] = mappingKind(d)
-	mappingTransformed: MutableMapping[Any, Any] = itemmap(func, mapping, factory)
-	assertEqualTo((type(mappingTransformed), dict(mappingTransformed)), (type(factory()), expected), itemmap.__name__, func, mapping, factory)
-	assertEqualTo(dict(mapping), d, itemmap.__name__, func, mapping, factory)
+	mappingTransformed: MutableMapping[Any, Any] = mapItem(func, mapping, factory)
+	assertEqualTo((type(mappingTransformed), dict(mappingTransformed)), (type(factory()), expected), mapItem.__name__, func, mapping, factory)
+	assertEqualTo(dict(mapping), d, mapItem.__name__, func, mapping, factory)
 
 @pytest.mark.parametrize('factory', boxOfFactories)
 @pytest.mark.parametrize('mappingKind', boxOfMappingKinds)
 @pytest.mark.parametrize('predicate, d, expected', (
 	pytest.param(isEven, {1: 2, 2: 3, 3: 4, 4: 5}, {2: 3, 4: 5}, id='isEven'),
 ))
-def test_keyfilter(predicate: Callable[[Any], bool], mappingKind: Callable[[dict[Any, Any]], Mapping[Any, Any]], d: dict[Any, Any], factory: Callable[[], MutableMapping[Any, Any]], expected: dict[Any, Any]) -> None:
+def test_filterKey(predicate: Callable[[Any], bool], mappingKind: Callable[[dict[Any, Any]], Mapping[Any, Any]], d: dict[Any, Any], factory: Callable[[], MutableMapping[Any, Any]], expected: dict[Any, Any]) -> None:
 	mapping: Mapping[Any, Any] = mappingKind(d)
-	mappingFiltered: MutableMapping[Any, Any] = keyfilter(predicate, mapping, factory)
-	assertEqualTo((type(mappingFiltered), dict(mappingFiltered)), (type(factory()), expected), keyfilter.__name__, predicate, mapping, factory)
-	assertEqualTo(dict(mapping), d, keyfilter.__name__, predicate, mapping, factory)
+	mappingFiltered: MutableMapping[Any, Any] = filterKey(predicate, mapping, factory)
+	assertEqualTo((type(mappingFiltered), dict(mappingFiltered)), (type(factory()), expected), filterKey.__name__, predicate, mapping, factory)
+	assertEqualTo(dict(mapping), d, filterKey.__name__, predicate, mapping, factory)
 
 @pytest.mark.parametrize('factory', boxOfFactories)
 @pytest.mark.parametrize('mappingKind', boxOfMappingKinds)
@@ -146,11 +151,11 @@ def test_keyfilter(predicate: Callable[[Any], bool], mappingKind: Callable[[dict
 	# Reference: upstream toolz's test suite: when transformed keys collide, the later item's value remains.
 	pytest.param(isEven, {13: 21, 34: 55, 55: 89}, {False: 89, True: 55}, id='isEven-keysCollide'),
 ))
-def test_keymap(func: Callable[[Any], Hashable], mappingKind: Callable[[dict[Any, Any]], Mapping[Any, Any]], d: dict[Any, Any], factory: Callable[[], MutableMapping[Any, Any]], expected: dict[Any, Any]) -> None:
+def test_mapKey(func: Callable[[Any], Hashable], mappingKind: Callable[[dict[Any, Any]], Mapping[Any, Any]], d: dict[Any, Any], factory: Callable[[], MutableMapping[Any, Any]], expected: dict[Any, Any]) -> None:
 	mapping: Mapping[Any, Any] = mappingKind(d)
-	mappingTransformed: MutableMapping[Any, Any] = keymap(func, mapping, factory)
-	assertEqualTo((type(mappingTransformed), dict(mappingTransformed)), (type(factory()), expected), keymap.__name__, func, mapping, factory)
-	assertEqualTo(dict(mapping), d, keymap.__name__, func, mapping, factory)
+	mappingTransformed: MutableMapping[Any, Any] = mapKey(func, mapping, factory)
+	assertEqualTo((type(mappingTransformed), dict(mappingTransformed)), (type(factory()), expected), mapKey.__name__, func, mapping, factory)
+	assertEqualTo(dict(mapping), d, mapKey.__name__, func, mapping, factory)
 
 @pytest.mark.parametrize('factory', boxOfFactories)
 @pytest.mark.parametrize('mappingKind', boxOfMappingKinds)
@@ -238,24 +243,24 @@ def test_update_inAssoc_in(d: dict[Any, Any], keys: Sequence[Any], factory: Call
 @pytest.mark.parametrize('predicate, d, expected', (
 	pytest.param(isEven, {1: 2, 2: 3, 3: 4, 4: 5}, {1: 2, 3: 4}, id='isEven'),
 ))
-def test_valfilter(predicate: Callable[[Any], bool], mappingKind: Callable[[dict[Any, Any]], Mapping[Any, Any]], d: dict[Any, Any], factory: Callable[[], MutableMapping[Any, Any]], expected: dict[Any, Any]) -> None:
+def test_filterValue(predicate: Callable[[Any], bool], mappingKind: Callable[[dict[Any, Any]], Mapping[Any, Any]], d: dict[Any, Any], factory: Callable[[], MutableMapping[Any, Any]], expected: dict[Any, Any]) -> None:
 	mapping: Mapping[Any, Any] = mappingKind(d)
-	mappingFiltered: MutableMapping[Any, Any] = valfilter(predicate, mapping, factory)
-	assertEqualTo((type(mappingFiltered), dict(mappingFiltered)), (type(factory()), expected), valfilter.__name__, predicate, mapping, factory)
-	assertEqualTo(dict(mapping), d, valfilter.__name__, predicate, mapping, factory)
+	mappingFiltered: MutableMapping[Any, Any] = filterValue(predicate, mapping, factory)
+	assertEqualTo((type(mappingFiltered), dict(mappingFiltered)), (type(factory()), expected), filterValue.__name__, predicate, mapping, factory)
+	assertEqualTo(dict(mapping), d, filterValue.__name__, predicate, mapping, factory)
 
 @pytest.mark.parametrize('factory', boxOfFactories)
 @pytest.mark.parametrize('mappingKind', boxOfMappingKinds)
 @pytest.mark.parametrize('func, d, expected', (
 	pytest.param(sum, bills, {'Alice': 65, 'Bob': 45}, id='sum-bills'),
 ))
-def test_valmap(func: Callable[[Any], Any], mappingKind: Callable[[dict[Any, Any]], Mapping[Any, Any]], d: dict[Any, Any], factory: Callable[[], MutableMapping[Any, Any]], expected: dict[Any, Any]) -> None:
+def test_mapValue(func: Callable[[Any], Any], mappingKind: Callable[[dict[Any, Any]], Mapping[Any, Any]], d: dict[Any, Any], factory: Callable[[], MutableMapping[Any, Any]], expected: dict[Any, Any]) -> None:
 	mapping: Mapping[Any, Any] = mappingKind(d)
-	mappingTransformed: MutableMapping[Any, Any] = valmap(func, mapping, factory)
-	assertEqualTo((type(mappingTransformed), dict(mappingTransformed)), (type(factory()), expected), valmap.__name__, func, mapping, factory)
-	assertEqualTo(dict(mapping), d, valmap.__name__, func, mapping, factory)
+	mappingTransformed: MutableMapping[Any, Any] = mapValue(func, mapping, factory)
+	assertEqualTo((type(mappingTransformed), dict(mappingTransformed)), (type(factory()), expected), mapValue.__name__, func, mapping, factory)
+	assertEqualTo(dict(mapping), d, mapValue.__name__, func, mapping, factory)
 
-@pytest.mark.parametrize('function', (itemfilter, itemmap, keyfilter, keymap, valfilter, valmap))
+@pytest.mark.parametrize('function', (filterItem, mapItem, filterKey, mapKey, filterValue, mapValue))
 @pytest.mark.parametrize('func, d, expected, match', (
 	pytest.param(isEven, None, AttributeError, "'NoneType' object has no attribute 'items'", id='dNone'),
 	pytest.param(None, {1: 2}, TypeError, "'NoneType' object is not callable", id='funcNone'),
@@ -263,3 +268,18 @@ def test_valmap(func: Callable[[Any], Any], mappingKind: Callable[[dict[Any, Any
 def test_mappingFunctionError(function: Callable[..., Any], func: Callable[..., Any], d: Mapping[Any, Any], expected: type[Exception], match: str) -> None:
 	with pytest.raises(expected, match=match):
 		function(func, d)
+
+@pytest.mark.parametrize('module', (humpyToolz, humpyToolz.curried, humpyToolz.dicttoolz), ids=('humpyToolz', 'curried', 'dicttoolz'))
+@pytest.mark.parametrize('alias, identifier', (
+	('assoc', 'associateKeyValue'),
+	('dissoc', 'dissociatePile'),
+	('itemfilter', 'filterItem'),
+	('itemmap', 'mapItem'),
+	('keyfilter', 'filterKey'),
+	('keymap', 'mapKey'),
+	('valfilter', 'filterValue'),
+	('valmap', 'mapValue'),
+))
+def test_aliases(module: ModuleType, alias: str, identifier: str) -> None:
+	assert getattr(module, alias) is getattr(module, identifier), messageTestFailure(
+		getattr(module, alias), getattr(module, identifier), module.__name__, alias)

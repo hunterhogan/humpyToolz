@@ -34,7 +34,7 @@ Questions about a call
 from __future__ import annotations
 
 from functools import cache
-from humpyToolz.dicttoolz import dissoc
+from humpyToolz.dicttoolz import dissociatePile
 from importlib import import_module
 from inspect import getmembers, isfunction, Parameter, Signature, signature
 from itertools import chain, repeat
@@ -308,7 +308,7 @@ def makeKeywordsBindable(sigspec: Signature, kwargs: Mapping[str, Any]) -> Mappi
 		Keyword arguments to bind. Without `**kwargs` in `sigspec`, `kwargs` returns unchanged.
 	"""
 	if kwargs and Parameter.VAR_KEYWORD in getKinds(sigspec):
-		return dissoc(kwargs, *map(attrgetter('name'), filter(isPositionalOnly, sigspec.parameters.values())))
+		return dissociatePile(kwargs, *map(attrgetter('name'), filter(isPositionalOnly, sigspec.parameters.values())))
 	return kwargs
 
 def hasKeywordsBindable(sigspec: Signature, kwargs: Mapping[str, Any]) -> bool:
