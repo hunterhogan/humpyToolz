@@ -229,7 +229,7 @@ find the documentation.
    1. `boxOf_operatorNotCurried`
    2. `lookupOperator`
 6. `humpyToolz.dicttoolz`
-   1. `assoc`
+   1. `associateKeyValue`
       1. `d`
       2. `key`
       3. `value`
@@ -242,7 +242,7 @@ find the documentation.
       4. `factory`
       5. `mappingUpdated`
       6. `_`
-   3. `dissoc`
+   3. `dissociatePile`
       1. `d`
       2. `keys`
       3. `factory`
@@ -254,22 +254,22 @@ find the documentation.
       3. `default`
       4. `no_default`
       5. `value`
-   5. `itemfilter`
+   5. `filterItem`
       1. `predicate`
       2. `d`
       3. `factory`
       4. `mappingFiltered`
-   6. `itemmap`
+   6. `mapItem`
       1. `func`
       2. `d`
       3. `factory`
       4. `mappingTransformed`
-   7. `keyfilter`
+   7. `filterKey`
       1. `predicate`
       2. `d`
       3. `factory`
       4. `mappingFiltered`
-   8. `keymap`
+   8. `mapKey`
       1. `func`
       2. `d`
       3. `factory`
@@ -290,12 +290,12 @@ find the documentation.
        4. `default`
        5. `factory`
        6. `mappingUpdated`
-   12. `valfilter`
+   12. `filterValue`
        1. `predicate`
        2. `d`
        3. `factory`
        4. `mappingFiltered`
-   13. `valmap`
+   13. `mapValue`
        1. `func`
        2. `d`
        3. `factory`
@@ -1051,7 +1051,7 @@ find the documentation.
       1. `name`
       2. `kwargs`
       3. `factory`
-   6. `assoc`
+   6. `associateKeyValue`
       1. `rv`
    7. `assoc_in`
       1. `rv`
@@ -1066,7 +1066,7 @@ find the documentation.
       6. `rv`
       7. `inner`
       8. `dtemp`
-   9. `c_dissoc`
+   9. `c_dissociatePile`
       1. `d`
       2. `keys`
       3. `factory`
@@ -1077,7 +1077,7 @@ find the documentation.
    10. `_get_in_exceptions`
    11. `get_in`
        1. `item`
-   12. `itemfilter`
+   12. `filterItem`
        1. `rv`
        2. `k`
        3. `v`
@@ -1086,7 +1086,7 @@ find the documentation.
        6. `pkey`
        7. `pval`
        8. `pos`
-   13. `itemmap`
+   13. `mapItem`
        1. `rv`
        2. `k`
        3. `v`
@@ -1095,14 +1095,14 @@ find the documentation.
        6. `pkey`
        7. `pval`
        8. `pos`
-   14. `keyfilter`
+   14. `filterKey`
        1. `rv`
        2. `f`
        3. `obj`
        4. `pkey`
        5. `pval`
        6. `pos`
-   15. `keymap`
+   15. `mapKey`
        1. `rv`
        2. `f`
        3. `obj`
@@ -1132,14 +1132,14 @@ find the documentation.
        2. `mappingInner`
        3. `mappingSource`
        4. `keyFinal`
-   19. `valfilter`
+   19. `filterValue`
        1. `rv`
        2. `f`
        3. `obj`
        4. `pkey`
        5. `pval`
        6. `pos`
-   20. `valmap`
+   20. `mapValue`
        1. `rv`
        2. `f`
        3. `obj`
@@ -1409,11 +1409,18 @@ find the documentation.
 ### Inventory of import aliases
 
 - `_sigs`: `humpyToolz._signatures`
+- `assoc`: `humpyToolz.dicttoolz.associateKeyValue`
+- `c_dissoc`: `humpyToolz.dicttoolz.c_dissociatePile`
 - `comp`: `humpyToolz.functoolz.compose`
 - `concatv`: `itertools.chain`
 - `count`: `more_itertools.ilen`
+- `dissoc`: `humpyToolz.dicttoolz.dissociatePile`
 - `interpose`: `more_itertools.intersperse`
 - `isdistinct`: `more_itertools.all_unique`
+- `itemfilter`: `humpyToolz.dicttoolz.filterItem`
+- `itemmap`: `humpyToolz.dicttoolz.mapItem`
+- `keyfilter`: `humpyToolz.dicttoolz.filterKey`
+- `keymap`: `humpyToolz.dicttoolz.mapKey`
 - `merge_sorted`: `heapq.merge`
 - `remove`: `itertools.filterfalse`
 - `SupportsBool`: `optype.CanBool`
@@ -1422,3 +1429,5 @@ find the documentation.
 - `SupportsGetItem`: `optype.CanGetitem`
 - `syntacticCurry`: `humpyToolz.functoolz.curry`
 - `unique`: `more_itertools.unique_everseen`
+- `valfilter`: `humpyToolz.dicttoolz.filterValue`
+- `valmap`: `humpyToolz.dicttoolz.mapValue`
