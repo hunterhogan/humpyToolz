@@ -11,6 +11,7 @@ evalform
 funccytoolz
 getargspec
 hashkey
+heapq
 iate
 ictionary
 INCREF
@@ -33,7 +34,11 @@ ppos
 prevkey
 pval
 Rocklin
+seqs
 setitem
 ssize
+topk
 triplewise
+varargs
+Varargs
 XDECREF
