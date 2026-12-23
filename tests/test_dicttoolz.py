@@ -11,16 +11,20 @@ from humpyToolz.dicttoolz import (
 	update_in)
 from humpyToolz.itertoolz import first
 from hypothesis import given, strategies
-from tests import assertEqualTo
+from tests import assertEqualTo, messageTestFailure
 from tests.dataSamples.callables import isEven, keyEvenValueLessThan4吗
 from tests.dataSamples.mappings import boxOfFactories, boxOfMappingKinds
 from threading import Lock
 from typing import TYPE_CHECKING
+import humpyToolz
+import humpyToolz.curried
+import humpyToolz.dicttoolz
 import pytest
 import sys
 
 if TYPE_CHECKING:
 	from collections.abc import Callable, Hashable, Mapping, MutableMapping, Sequence
+	from types import ModuleType
 	from typing import Any
 
 transaction: dict[str, Any] = {'name': 'Alice', 'purchase': {'items': ['Apple', 'Orange'], 'costs': [0.50, 1.25]}, 'credit card': '5555-1234-1234-1234'}
@@ -264,3 +268,18 @@ def test_mapValue(func: Callable[[Any], Any], mappingKind: Callable[[dict[Any, A
 def test_mappingFunctionError(function: Callable[..., Any], func: Callable[..., Any], d: Mapping[Any, Any], expected: type[Exception], match: str) -> None:
 	with pytest.raises(expected, match=match):
 		function(func, d)
+
+@pytest.mark.parametrize('module', (humpyToolz, humpyToolz.curried, humpyToolz.dicttoolz), ids=('humpyToolz', 'curried', 'dicttoolz'))
+@pytest.mark.parametrize('alias, identifier', (
+	('assoc', 'associateKeyValue'),
+	('dissoc', 'dissociatePile'),
+	('itemfilter', 'filterItem'),
+	('itemmap', 'mapItem'),
+	('keyfilter', 'filterKey'),
+	('keymap', 'mapKey'),
+	('valfilter', 'filterValue'),
+	('valmap', 'mapValue'),
+))
+def test_aliases(module: ModuleType, alias: str, identifier: str) -> None:
+	assert getattr(module, alias) is getattr(module, identifier), messageTestFailure(
+		getattr(module, alias), getattr(module, identifier), module.__name__, alias)
