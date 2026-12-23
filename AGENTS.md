@@ -19,6 +19,9 @@ when you add a lexeme or change what one means.
   Git ignores the generated `*.c` files and the built `*.so` and `*.pyd` files.
 - A change to a private Cython layout in a `.pxd` file can change other generated C files, such as `recipes.c`.
   Rebuild, and test every compiled module that uses the declaration.
+- `dicttoolz.pxd` cimports the toolz names of the renamed functions, such as `assoc`, as aliases, so that Cython users
+  can still `cimport` them. For a name in a `.pxd`, Cython compiles `assoc = associateKeyValue` in the `.pyx` without
+  adding `assoc` to the Python module, so `dicttoolz.pyx` adds the aliases with `globals().update`.
 
 ## Runtime contracts
 
@@ -44,7 +47,8 @@ when you add a lexeme or change what one means.
   When no parameter has a default, the key of a call with keywords starts with the class `_memoize`, so that it cannot equal
   the arguments of another call.
 - `src/humpyToolz/__init__.py` wraps `flip` and `memoize` in `curry` and re-exports them, but keeps static imports
-  under `TYPE_CHECKING`. Keep `comp is compose`.
+  under `TYPE_CHECKING`. Keep `comp is compose`, and keep each alias in [semiotics.md](semiotics.md#aliases) identical to
+  its function in `humpyToolz`, `humpyToolz.curried`, and `humpyToolz.dicttoolz`.
 - `curried/_curryFactory.py` owns the curried bindings. `curried/operator.py` curries every function of the
   standard `operator` module except the names in `boxOf_operatorNotCurried`.
 - `curried/_curryHomemade.py` owns the wrappers for `merge` and `merge_with`. They delegate to the compiled

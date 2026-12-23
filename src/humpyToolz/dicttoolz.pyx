@@ -9,22 +9,40 @@ Public functions are ordered by
 Contents
 --------
 Public functions
-	assoc
+	associateKeyValue
 	assoc_in
-	dissoc
+	dissociatePile
 	get_in
-	itemfilter
-	itemmap
-	keyfilter
-	keymap
+	filterItem
+	mapItem
+	filterKey
+	mapKey
 	merge
 	merge_with
 	update_in
+	filterValue
+	mapValue
+
+Aliases
+	assoc
+		`associateKeyValue`
+	dissoc
+		`dissociatePile`
+	itemfilter
+		`filterItem`
+	itemmap
+		`mapItem`
+	keyfilter
+		`filterKey`
+	keymap
+		`mapKey`
 	valfilter
+		`filterValue`
 	valmap
+		`mapValue`
 
 C-level implementation objects
-	c_dissoc
+	c_dissociatePile
 	c_merge
 	c_merge_with
 	get_factory
@@ -122,17 +140,17 @@ cdef get_factory(name, kwargs):
 cpdef object associateKeyValue(object d, object key, object value, object factory=dict):
 	"""Create a new `Mapping`[1] with `key` associated with `value`.
 
-	You can use `assoc` (***assoc***iate) to copy `d` (***d***ictionary) to a new `Mapping` created by
-	`factory` and assign `value` to `key`. `assoc` does not change `d`.
+	You can use `associateKeyValue` to copy `d` (***d***ictionary) to a new `Mapping` created by
+	`factory` and assign `value` to `key`. `associateKeyValue` does not change `d`.
 
 	Parameters
 	----------
 	d : Mapping[K, V]
 		Source `Mapping`.
 	key : K
-		`key` that `assoc` inserts or replaces.
+		`key` that `associateKeyValue` inserts or replaces.
 	value : V
-		`value` that `assoc` assigns to `key`.
+		`value` that `associateKeyValue` assigns to `key`.
 	factory : Callable[..., MutableMapping[K, V]] = dict
 		`Callable` that creates the `MutableMapping`[1] to `return`.
 
@@ -143,11 +161,11 @@ cpdef object associateKeyValue(object d, object key, object value, object factor
 
 	Examples
 	--------
-	>>> assoc({}, 'a', 1)
+	>>> associateKeyValue({}, 'a', 1)
 	{'a': 1}
-	>>> assoc({'a': 1}, 'a', 3)
+	>>> associateKeyValue({'a': 1}, 'a', 3)
 	{'a': 3}
-	>>> assoc({'a': 1}, 'b', 3)
+	>>> associateKeyValue({'a': 1}, 'b', 3)
 	{'a': 1, 'b': 3}
 
 	References
@@ -194,7 +212,7 @@ cpdef object assoc_in(object d, object keys, object value, object factory=dict):
 	--------
 	update_in : Apply a `Callable` to a value at a nested path in a `Mapping`.
 	get_in : Retrieve a value at a nested path in a `Mapping`.
-	assoc : Create a new `Mapping` from `d` with one key associated to a value.
+	associateKeyValue : Create a new `Mapping` from `d` with one key associated to a value.
 
 	Examples
 	--------
@@ -270,9 +288,9 @@ def dissociatePile(d, *keys, **kwargs):
 
 	(AI generated docstring)
 
-	You can use `dissoc` (***dissoc***iate) to copy `d` (***d***ictionary) to a new `MutableMapping`
-	created by `factory`, then remove each key in `keys` from the result. `dissoc` does not change
-	`d`. Keys in `keys` that are absent from `d` are silently ignored.
+	You can use `dissociatePile` to copy `d` (***d***ictionary) to a new `MutableMapping` created by
+	`factory`, then remove each key in `keys` from the result. `dissociatePile` does not change `d`.
+	Keys in `keys` that are absent from `d` are silently ignored.
 
 	Parameters
 	----------
@@ -290,25 +308,25 @@ def dissociatePile(d, *keys, **kwargs):
 
 	Algorithm Details
 	-----------------
-	`dissoc` selects between two strategies based on the ratio of removed keys to total keys.
+	`dissociatePile` selects between two strategies based on the ratio of removed keys to total keys.
 
-	When fewer than 60% of keys are removed, `dissoc` copies all items from `d` and then
+	When fewer than 60% of keys are removed, `dissociatePile` copies all items from `d` and then
 	deletes the specified keys one by one.
 
-	When 60% or more of keys are removed, `dissoc` computes the set of remaining keys and
+	When 60% or more of keys are removed, `dissociatePile` computes the set of remaining keys and
 	copies only those items to the result, avoiding unnecessary copy-and-delete operations.
 
 	See Also
 	--------
-	assoc : Create a new `MutableMapping` from `d` with one key associated to a value.
+	associateKeyValue : Create a new `MutableMapping` from `d` with one key associated to a value.
 
 	Examples
 	--------
-	>>> dissoc({'x': 1, 'y': 2}, 'y')
+	>>> dissociatePile({'x': 1, 'y': 2}, 'y')
 	{'x': 1}
-	>>> dissoc({'x': 1, 'y': 2}, 'y', 'x')
+	>>> dissociatePile({'x': 1, 'y': 2}, 'y', 'x')
 	{}
-	>>> dissoc({'x': 1}, 'y')  # Ignores missing keys
+	>>> dissociatePile({'x': 1}, 'y')  # Ignores missing keys
 	{'x': 1}
 
 	References
@@ -397,10 +415,10 @@ cpdef object filterItem(object predicate, object d, object factory=dict):
 
 	(AI generated docstring)
 
-	You can use `itemfilter` to select items from `d` (***d***ictionary) by both key and value
-	simultaneously. `itemfilter` calls `predicate` with each item yielded by `d.items()`. Each
-	item is passed to `predicate` as a `tuple[K, V]`. `itemfilter` inserts each item for which
-	`predicate` returns `True` into a new `MutableMapping`[1] created by `factory`. `itemfilter`
+	You can use `filterItem` to select items from `d` (***d***ictionary) by both key and value
+	simultaneously. `filterItem` calls `predicate` with each item yielded by `d.items()`. Each
+	item is passed to `predicate` as a `tuple[K, V]`. `filterItem` inserts each item for which
+	`predicate` returns `True` into a new `MutableMapping`[1] created by `factory`. `filterItem`
 	does not change `d`.
 
 	Parameters
@@ -409,7 +427,7 @@ cpdef object filterItem(object predicate, object d, object factory=dict):
 		`Callable` applied to each item of `d`. Each item is passed to `predicate` as a
 		`tuple[K, V]`, and `predicate` must return `True` for the item to be retained.
 	d : Mapping[K, V]
-		Source `Mapping`[1]. `itemfilter` reads all items from `d` and does not change `d`.
+		Source `Mapping`[1]. `filterItem` reads all items from `d` and does not change `d`.
 	factory : Callable[..., MutableMapping[K, V]] = dict
 		`Callable` that creates the `MutableMapping`[1] to `return`.
 
@@ -421,9 +439,9 @@ cpdef object filterItem(object predicate, object d, object factory=dict):
 
 	See Also
 	--------
-	keyfilter : Retain only items from `d` whose keys satisfy `predicate` and return a new `Mapping`.
-	valfilter : Retain only items from `d` whose values satisfy `predicate` and return a new `Mapping`.
-	itemmap : Apply a `Callable` to all items of a `Mapping` and return a new `Mapping`.
+	filterKey : Retain only items from `d` whose keys satisfy `predicate` and return a new `Mapping`.
+	filterValue : Retain only items from `d` whose values satisfy `predicate` and return a new `Mapping`.
+	mapItem : Apply a `Callable` to all items of a `Mapping` and return a new `Mapping`.
 
 	Examples
 	--------
@@ -432,7 +450,7 @@ cpdef object filterItem(object predicate, object d, object factory=dict):
 	...     return k % 2 == 0 and v < 4
 
 	>>> d = {1: 2, 2: 3, 3: 4, 4: 5}
-	>>> itemfilter(isvalid, d)
+	>>> filterItem(isvalid, d)
 	{2: 3}
 
 	References
@@ -464,9 +482,9 @@ cpdef object mapItem(object func, object d, object factory=dict):
 
 	(AI generated docstring)
 
-	You can use `itemmap` to transform all keys and values in `d` simultaneously without
-	changing `d`. `itemmap` applies `func` to each item yielded by `d.items()`. Each item
-	is passed to `func` as a `tuple[K, V]`, and `func` must return a `tuple[L, W]`. `itemmap`
+	You can use `mapItem` to transform all keys and values in `d` simultaneously without
+	changing `d`. `mapItem` applies `func` to each item yielded by `d.items()`. Each item
+	is passed to `func` as a `tuple[K, V]`, and `func` must return a `tuple[L, W]`. `mapItem`
 	inserts each returned `tuple` as a new key-value pair in a `MutableMapping`[1] created
 	by `factory`.
 
@@ -476,7 +494,7 @@ cpdef object mapItem(object func, object d, object factory=dict):
 		`Callable` applied to each item of `d`. Each item of `d` is passed to `func` as a
 		`tuple[K, V]`, and `func` must return a `tuple[L, W]` containing the new key and value.
 	d : Mapping[K, V]
-		Source `Mapping`[1]. `itemmap` reads all items from `d` and does not change `d`.
+		Source `Mapping`[1]. `mapItem` reads all items from `d` and does not change `d`.
 	factory : Callable[..., MutableMapping[L, W]] = dict
 		`Callable` that creates the `MutableMapping`[1] to `return`.
 
@@ -488,13 +506,13 @@ cpdef object mapItem(object func, object d, object factory=dict):
 
 	See Also
 	--------
-	keymap : Apply a `Callable` to all keys of a `Mapping` and return a new `Mapping`.
-	valmap : Apply a `Callable` to all values of a `Mapping` and return a new `Mapping`.
+	mapKey : Apply a `Callable` to all keys of a `Mapping` and return a new `Mapping`.
+	mapValue : Apply a `Callable` to all values of a `Mapping` and return a new `Mapping`.
 
 	Examples
 	--------
 	>>> accountids = {'Alice': 10, 'Bob': 20}
-	>>> itemmap(reversed, accountids)  # doctest: +SKIP
+	>>> mapItem(reversed, accountids)  # doctest: +SKIP
 	{10: 'Alice', 20: 'Bob'}
 
 	References
@@ -524,18 +542,18 @@ cpdef object filterKey(object predicate, object d, object factory=dict):
 
 	(AI generated docstring)
 
-	You can use `keyfilter` to select items from `d` (***d***ictionary) by their keys. `keyfilter`
-	calls `predicate` with each key yielded by `d.keys()`. `keyfilter` inserts each item whose
+	You can use `filterKey` to select items from `d` (***d***ictionary) by their keys. `filterKey`
+	calls `predicate` with each key yielded by `d.keys()`. `filterKey` inserts each item whose
 	key causes `predicate` to return `True` into a new `MutableMapping`[1] created by `factory`.
-	`keyfilter` does not change `d`.
+	`filterKey` does not change `d`.
 
 	Parameters
 	----------
 	predicate : Callable[[K], bool]
-		`Callable` applied to each key of `d`. `keyfilter` keeps each item for which `predicate`
+		`Callable` applied to each key of `d`. `filterKey` keeps each item for which `predicate`
 		returns `True`.
 	d : Mapping[K, V]
-		Source `Mapping`[1]. `keyfilter` reads all items from `d` and does not change `d`.
+		Source `Mapping`[1]. `filterKey` reads all items from `d` and does not change `d`.
 	factory : Callable[..., MutableMapping[K, V]] = dict
 		`Callable` that creates the `MutableMapping`[1] to `return`.
 
@@ -547,15 +565,15 @@ cpdef object filterKey(object predicate, object d, object factory=dict):
 
 	See Also
 	--------
-	valfilter : Retain only items from `d` whose values satisfy `predicate` and return a new `Mapping`.
-	itemfilter : Retain only items from `d` whose key-value pairs satisfy `predicate` and return a new `Mapping`.
-	keymap : Apply a `Callable` to all keys of a `Mapping` and return a new `Mapping`.
+	filterValue : Retain only items from `d` whose values satisfy `predicate` and return a new `Mapping`.
+	filterItem : Retain only items from `d` whose key-value pairs satisfy `predicate` and return a new `Mapping`.
+	mapKey : Apply a `Callable` to all keys of a `Mapping` and return a new `Mapping`.
 
 	Examples
 	--------
 	>>> iseven = lambda x: x % 2 == 0
 	>>> d = {1: 2, 2: 3, 3: 4, 4: 5}
-	>>> keyfilter(iseven, d)
+	>>> filterKey(iseven, d)
 	{2: 3, 4: 5}
 
 	References
@@ -585,7 +603,7 @@ cpdef object mapKey(object func, object d, object factory=dict):
 
 	(AI generated docstring)
 
-	You can use `keymap` to transform all keys in `d` without changing `d`. `keymap` applies
+	You can use `mapKey` to transform all keys in `d` without changing `d`. `mapKey` applies
 	`func` to each key yielded by `d.keys()` and builds a new `MutableMapping`[1] created by
 	`factory`, associating each transformed key with the corresponding original value of `d`.
 
@@ -595,7 +613,7 @@ cpdef object mapKey(object func, object d, object factory=dict):
 		`Callable` applied to each key of `d`. Each key of `d` is passed to `func`
 		individually, and `func` returns the corresponding transformed key.
 	d : Mapping[K, V]
-		Source `Mapping`[1]. `keymap` reads all keys from `d` and does not change `d`.
+		Source `Mapping`[1]. `mapKey` reads all keys from `d` and does not change `d`.
 	factory : Callable[..., MutableMapping[L, V]] = dict
 		`Callable` that creates the `MutableMapping`[1] to `return`.
 
@@ -607,13 +625,13 @@ cpdef object mapKey(object func, object d, object factory=dict):
 
 	See Also
 	--------
-	valmap : Apply a `Callable` to all values of a `Mapping` and return a new `Mapping`.
-	itemmap : Apply a `Callable` to all items of a `Mapping` and return a new `Mapping`.
+	mapValue : Apply a `Callable` to all values of a `Mapping` and return a new `Mapping`.
+	mapItem : Apply a `Callable` to all items of a `Mapping` and return a new `Mapping`.
 
 	Examples
 	--------
 	>>> bills = {'Alice': [20, 15, 30], 'Bob': [10, 35]}
-	>>> keymap(str.lower, bills)  # doctest: +SKIP
+	>>> mapKey(str.lower, bills)  # doctest: +SKIP
 	{'alice': [20, 15, 30], 'bob': [10, 35]}
 
 	References
@@ -819,7 +837,7 @@ cpdef object update_in(object d, object keys, object func, object default=None, 
 	--------
 	assoc_in : Create a new `Mapping` from `d` with a value at a nested path.
 	get_in : Retrieve a value at a nested path in a `Mapping`.
-	assoc : Create a new `Mapping` from `d` with one key associated to a value.
+	associateKeyValue : Create a new `Mapping` from `d` with one key associated to a value.
 
 	Examples
 	--------
@@ -848,18 +866,18 @@ cpdef object filterValue(object predicate, object d, object factory=dict):
 
 	(AI generated docstring)
 
-	You can use `valfilter` to select items from `d` (***d***ictionary) by their values. `valfilter`
-	calls `predicate` with each value yielded by `d.values()`. `valfilter` inserts each item whose
+	You can use `filterValue` to select items from `d` (***d***ictionary) by their values. `filterValue`
+	calls `predicate` with each value yielded by `d.values()`. `filterValue` inserts each item whose
 	value causes `predicate` to return `True` into a new `MutableMapping`[1] created by `factory`.
-	`valfilter` does not change `d`.
+	`filterValue` does not change `d`.
 
 	Parameters
 	----------
 	predicate : Callable[[V], bool]
-		`Callable` applied to each value of `d`. `valfilter` keeps each item for which `predicate`
+		`Callable` applied to each value of `d`. `filterValue` keeps each item for which `predicate`
 		returns `True`.
 	d : Mapping[K, V]
-		Source `Mapping`[1]. `valfilter` reads all items from `d` and does not change `d`.
+		Source `Mapping`[1]. `filterValue` reads all items from `d` and does not change `d`.
 	factory : Callable[..., MutableMapping[K, V]] = dict
 		`Callable` that creates the `MutableMapping`[1] to `return`.
 
@@ -871,15 +889,15 @@ cpdef object filterValue(object predicate, object d, object factory=dict):
 
 	See Also
 	--------
-	keyfilter : Retain only items from `d` whose keys satisfy `predicate` and return a new `Mapping`.
-	itemfilter : Retain only items from `d` whose key-value pairs satisfy `predicate` and return a new `Mapping`.
-	valmap : Apply a `Callable` to all values of a `Mapping` and return a new `Mapping`.
+	filterKey : Retain only items from `d` whose keys satisfy `predicate` and return a new `Mapping`.
+	filterItem : Retain only items from `d` whose key-value pairs satisfy `predicate` and return a new `Mapping`.
+	mapValue : Apply a `Callable` to all values of a `Mapping` and return a new `Mapping`.
 
 	Examples
 	--------
 	>>> iseven = lambda x: x % 2 == 0
 	>>> d = {1: 2, 2: 3, 3: 4, 4: 5}
-	>>> valfilter(iseven, d)
+	>>> filterValue(iseven, d)
 	{1: 2, 3: 4}
 
 	References
@@ -909,7 +927,7 @@ cpdef object mapValue(object func, object d, object factory=dict):
 
 	(AI generated docstring)
 
-	You can use `valmap` to transform all values in `d` without changing `d`. `valmap` applies
+	You can use `mapValue` to transform all values in `d` without changing `d`. `mapValue` applies
 	`func` to each value yielded by `d.values()` and builds a new `MutableMapping`[1] created
 	by `factory`, preserving each original key associated with its transformed value.
 
@@ -919,7 +937,7 @@ cpdef object mapValue(object func, object d, object factory=dict):
 		`Callable` applied to each value of `d`. Each value of `d` is passed to `func`
 		individually, and `func` returns the corresponding transformed value.
 	d : Mapping[K, V]
-		Source `Mapping`[1]. `valmap` reads all values from `d` and does not change `d`.
+		Source `Mapping`[1]. `mapValue` reads all values from `d` and does not change `d`.
 	factory : Callable[..., MutableMapping[K, W]] = dict
 		`Callable` that creates the `MutableMapping`[1] to `return`.
 
@@ -931,13 +949,13 @@ cpdef object mapValue(object func, object d, object factory=dict):
 
 	See Also
 	--------
-	keymap : Apply a `Callable` to all keys of a `Mapping` and return a new `Mapping`.
-	itemmap : Apply a `Callable` to all items of a `Mapping` and return a new `Mapping`.
+	mapKey : Apply a `Callable` to all keys of a `Mapping` and return a new `Mapping`.
+	mapItem : Apply a `Callable` to all items of a `Mapping` and return a new `Mapping`.
 
 	Examples
 	--------
 	>>> bills = {'Alice': [20, 15, 30], 'Bob': [10, 35]}
-	>>> valmap(sum, bills)  # doctest: +SKIP
+	>>> mapValue(sum, bills)  # doctest: +SKIP
 	{'Alice': 65, 'Bob': 45}
 
 	References

@@ -767,7 +767,7 @@ cpdef dict reduceby(object key, object binop, object seq, object init='__no__def
 	...     return reduce(binop, group, init)  # doctest: +SKIP
 
 	>>> groups = groupby(key, seq)  # doctest: +SKIP
-	>>> result = valmap(reduction, groups)  # doctest: +SKIP
+	>>> result = mapValue(reduction, groups)  # doctest: +SKIP
 
 	But the former does not build the intermediate groups, allowing it to
 	operate in much less space.  This makes it suitable for larger datasets

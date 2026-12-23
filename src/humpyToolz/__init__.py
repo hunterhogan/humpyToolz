@@ -2,13 +2,14 @@
 
 (AI generated docstring)
 
-You can import every public function from `humpyToolz` itself. The functions from toolz and cytoolz
-keep their names. `humpyToolz` adds functions that test membership and order, exclude items by
-position, and look up a key by its value.
+You can import every public function from `humpyToolz` itself, and you can import the functions of
+toolz and cytoolz by their original names. `humpyToolz` adds functions that test membership and
+order, exclude items by position, and look up a key by its value.
 
 Some names are aliases of functions that already exist. `filter`, `map`, and `sorted` are the
 builtins, `partial` and `reduce` come from `functools`, and `humpyToolz.itertoolz` names its aliases
-of `itertools`, `heapq`, and `more_itertools`. `comp` is `compose`.
+of `itertools`, `heapq`, and `more_itertools`. `comp` is `compose`. In `humpyToolz.dicttoolz`, some
+functions have new names, and their toolz names are aliases. For example, `valmap` is `mapValue`.
 
 `flip` and `memoize` are curried, so you can call each one with only some of its arguments.
 
