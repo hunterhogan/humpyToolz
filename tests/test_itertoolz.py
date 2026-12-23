@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections import Counter, deque, UserList
 from collections.abc import Iterator
 from functools import partial, reduce
-from humpyToolz.dicttoolz import valmap
+from humpyToolz.dicttoolz import mapValue
 from humpyToolz.functoolz import do, identity
 from humpyToolz.itertoolz import (
 	accumulate, concat, concatv, cons, count, diff, drop, first, frequencies, get, groupby, interleave, interpose, isdistinct, isiterable,
@@ -512,11 +512,11 @@ def test_random_sample(prob: float, seq: Iterable[int], random_state: Any, expec
 def test_reduceby(key: Any, binop: Callable[[Any, Any], Any], seq: Iterable[Any], init: Any, expected: dict[Any, Any]) -> None:
 	assertEqualTo(reduceby(key, binop, seq, init), expected, reduceby.__name__, key, binop, seq, init)
 
-# Relation: the docstring states that `reduceby(key, binop, seq)` equals `valmap(reduction, groupby(key, seq))` with
+# Relation: the docstring states that `reduceby(key, binop, seq)` equals `mapValue(reduction, groupby(key, seq))` with
 # `reduce(binop, group)` as the reduction. `sub` is neither commutative nor associative, so agreement includes order.
 @given(seq=strategies.lists(strategies.integers(-89, 89), max_size=21))
 def test_reducebyGenerated(seq: list[int]) -> None:
-	assertEqualTo(reduceby(isEven, sub, seq), valmap(partial[int](reduce, sub), groupby(isEven, seq)), reduceby.__name__, isEven, sub, seq)
+	assertEqualTo(reduceby(isEven, sub, seq), mapValue(partial[int](reduce, sub), groupby(isEven, seq)), reduceby.__name__, isEven, sub, seq)
 
 @pytest.mark.parametrize('key, binop, seq, expected, match', (
 	pytest.param(list, add, [(13,), (17,)], TypeError, "unhashable type: 'list'", id='keysUnhashable'),
@@ -652,7 +652,7 @@ def test_topkError(k: int, seq: Iterable[int], expected: type[Exception], match:
 # Reference: `collections.Counter` counts the keys whose groups `groupby` collects.
 @given(seq=strategies.lists(strategies.integers(-8, 8), max_size=34))
 def test_groupbyGenerated(seq: list[int]) -> None:
-	assertEqualTo(valmap(len, groupby(isEven, seq)), dict(Counter(map(isEven, seq))), groupby.__name__, isEven, seq)
+	assertEqualTo(mapValue(len, groupby(isEven, seq)), dict(Counter(map(isEven, seq))), groupby.__name__, isEven, seq)
 
 markParametrizeSequences: pytest.MarkDecorator = pytest.mark.parametrize('seq', (
 	pytest.param([2, 3, 5, 7], id='listPrimes'),

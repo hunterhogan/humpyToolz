@@ -29,7 +29,7 @@ def pairAccumulated[个, 文义](accumulated: 个, item: 文义) -> tuple[个, �
 	return (accumulated, item)
 
 def keyEvenValueLessThan4吗(item: tuple[int, int]) -> bool:
-	"""Whether the key of `item` is even and its value is less than 4, as the `itemfilter` docstring's `isvalid` asks."""
+	"""Whether the key of `item` is even and its value is less than 4, as the `filterItem` docstring's `isvalid` asks."""
 	return item[0] % 2 == 0 and item[1] < 4
 
 def scaleSum(x: int, y: int, a: int = 10) -> int:

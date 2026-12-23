@@ -50,9 +50,9 @@ from collections import abc
 cdef object Mapping = abc.Mapping
 del abc
 
-__all__ = ('assoc', 'assoc_in', 'dissoc', 'get_in', 'itemfilter', 'itemmap',
-		   'keyfilter', 'keymap', 'merge', 'merge_with', 'update_in', 'valfilter',
-		   'valmap')
+__all__ = ('associateKeyValue', 'assoc_in', 'dissociatePile', 'get_in', 'filterItem', 'mapItem',
+		   'filterKey', 'mapKey', 'merge', 'merge_with', 'update_in', 'filterValue', 'mapValue',
+		   'assoc', 'dissoc', 'itemfilter', 'itemmap', 'keyfilter', 'keymap', 'valfilter', 'valmap')
 
 #======== Cython Mapping Iteration ========
 
@@ -119,7 +119,7 @@ cdef get_factory(name, kwargs):
 
 #======== Public Mapping Operations ========
 
-cpdef object assoc(object d, object key, object value, object factory=dict):
+cpdef object associateKeyValue(object d, object key, object value, object factory=dict):
 	"""Create a new `Mapping`[1] with `key` associated with `value`.
 
 	You can use `assoc` (***assoc***iate) to copy `d` (***d***ictionary) to a new `Mapping` created by
@@ -249,7 +249,7 @@ cdef tuple makeMappingsAlongPath(object d, object keys, object factory):
 
 	return rv, inner, d, prevkey
 
-cdef object c_dissoc(object d, object keys, object factory=dict):
+cdef object c_dissociatePile(object d, object keys, object factory=dict):
 	# implementation copied from humpy_toolz.  Not benchmarked.
 	cdef object rv
 	rv = factory()
@@ -265,7 +265,7 @@ cdef object c_dissoc(object d, object keys, object factory=dict):
 			rv[k] = d[k]
 	return rv
 
-def dissoc(d, *keys, **kwargs):
+def dissociatePile(d, *keys, **kwargs):
 	"""Create a new `MutableMapping`[1] from `d` with the specified `keys` removed.
 
 	(AI generated docstring)
@@ -316,7 +316,7 @@ def dissoc(d, *keys, **kwargs):
 	[1] Python `collections.abc` module
 		https://docs.python.org/3/library/collections.abc.html
 	"""
-	return c_dissoc(d, keys, get_factory('dissoc', kwargs))
+	return c_dissociatePile(d, keys, get_factory('dissociatePile', kwargs))
 
 cdef tuple _get_in_exceptions = (KeyError, IndexError, TypeError)
 
@@ -392,7 +392,7 @@ cpdef object get_in(object keys, object coll, object default=None, object no_def
 			raise
 		return default
 
-cpdef object itemfilter(object predicate, object d, object factory=dict):
+cpdef object filterItem(object predicate, object d, object factory=dict):
 	"""Retain only items from `d` whose key-value pairs satisfy `predicate` and return a new `Mapping`.
 
 	(AI generated docstring)
@@ -459,7 +459,7 @@ cpdef object itemfilter(object predicate, object d, object factory=dict):
 			rv[k] = v
 	return rv
 
-cpdef object itemmap(object func, object d, object factory=dict):
+cpdef object mapItem(object func, object d, object factory=dict):
 	"""Apply `func` to all items of `d` and return a new `Mapping` with the transformed items.
 
 	(AI generated docstring)
@@ -519,7 +519,7 @@ cpdef object itemmap(object func, object d, object factory=dict):
 		rv[k] = v
 	return rv
 
-cpdef object keyfilter(object predicate, object d, object factory=dict):
+cpdef object filterKey(object predicate, object d, object factory=dict):
 	"""Retain only items from `d` whose keys satisfy `predicate` and return a new `Mapping`.
 
 	(AI generated docstring)
@@ -580,7 +580,7 @@ cpdef object keyfilter(object predicate, object d, object factory=dict):
 			rv[<object>pkey] = <object>pval
 	return rv
 
-cpdef object keymap(object func, object d, object factory=dict):
+cpdef object mapKey(object func, object d, object factory=dict):
 	"""Apply `func` to all keys of `d` and return a new `Mapping` with the transformed keys.
 
 	(AI generated docstring)
@@ -843,7 +843,7 @@ cpdef object update_in(object d, object keys, object func, object default=None, 
 	mappingInner[keyFinal] = func(mappingSource.get(keyFinal, default))
 	return mappingUpdated
 
-cpdef object valfilter(object predicate, object d, object factory=dict):
+cpdef object filterValue(object predicate, object d, object factory=dict):
 	"""Retain only items from `d` whose values satisfy `predicate` and return a new `Mapping`.
 
 	(AI generated docstring)
@@ -904,7 +904,7 @@ cpdef object valfilter(object predicate, object d, object factory=dict):
 			rv[<object>pkey] = <object>pval
 	return rv
 
-cpdef object valmap(object func, object d, object factory=dict):
+cpdef object mapValue(object func, object d, object factory=dict):
 	"""Apply `func` to all values of `d` and return a new `Mapping` with the transformed values.
 
 	(AI generated docstring)
@@ -960,3 +960,10 @@ cpdef object valmap(object func, object d, object factory=dict):
 	while f(d, &pos, &pkey, &pval):
 		rv[<object>pkey] = func(<object>pval)
 	return rv
+
+#======== Aliases ========
+
+# `dicttoolz.pxd` cimports these names, so Cython would compile `assoc = associateKeyValue` without adding `assoc` to the module.
+globals().update(
+	assoc=associateKeyValue, dissoc=dissociatePile, itemfilter=filterItem, itemmap=mapItem,
+	keyfilter=filterKey, keymap=mapKey, valfilter=filterValue, valmap=mapValue)

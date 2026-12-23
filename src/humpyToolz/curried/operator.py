@@ -9,7 +9,7 @@ for the other argument. The functions that take one argument, and the classes `a
 """
 from __future__ import annotations
 
-from humpyToolz.dicttoolz import keyfilter, valfilter, valmap
+from humpyToolz.dicttoolz import filterKey, filterValue, mapValue
 from humpyToolz.functoolz import complement, curry
 from typing import TYPE_CHECKING
 import operator
@@ -26,8 +26,8 @@ boxOf_operatorNotCurried: set[str] = {
 (AI generated docstring)
 """
 
-lookupOperator: dict[str, Callable[..., object]] = valfilter(callable, vars(operator))
+lookupOperator: dict[str, Callable[..., object]] = filterValue(callable, vars(operator))
 locals().update(lookupOperator)
-locals().update(valmap(curry, keyfilter(complement(boxOf_operatorNotCurried.__contains__), lookupOperator)))
+locals().update(mapValue(curry, filterKey(complement(boxOf_operatorNotCurried.__contains__), lookupOperator)))
 
-del complement, curry, keyfilter, lookupOperator, operator, TYPE_CHECKING, valfilter, valmap
+del complement, curry, filterKey, filterValue, lookupOperator, mapValue, operator, TYPE_CHECKING

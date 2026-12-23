@@ -10,7 +10,8 @@ from humpyToolz.functoolz cimport (
 	complement, curry, do, identity, excepts, c_flip)
 
 from humpyToolz.dicttoolz cimport (
-	assoc, assoc_in, c_dissoc, get_in, itemfilter, itemmap, keyfilter,
-	keymap, c_merge, c_merge_with, update_in, valfilter, valmap)
+	assoc, assoc_in, associateKeyValue, c_dissoc, c_dissociatePile, c_merge, c_merge_with, filterItem,
+	filterKey, filterValue, get_in, itemfilter, itemmap, keyfilter, keymap, mapItem, mapKey, mapValue,
+	update_in, valfilter, valmap)
 
 from humpyToolz.recipes cimport countby, partitionby

@@ -15,10 +15,11 @@ import operator
 import pytest
 
 boxOfIdentifiersCurried: tuple[str, ...] = (
-	'accumulate', 'assoc', 'assoc_in', 'cons', 'countby', 'dissoc', 'do', 'drop', 'excepts', 'filter', 'get', 'get_in', 'groupby',
-	'interpose', 'isdistinct', 'itemfilter', 'itemmap', 'iterate', 'join', 'keyfilter', 'keymap', 'map', 'mapcat', 'nth', 'partial',
-	'partition', 'partition_all', 'partitionby', 'peekn', 'pluck', 'random_sample', 'reduce', 'reduceby', 'remove', 'sliding_window',
-	'sorted', 'tail', 'take', 'take_nth', 'topk', 'unique', 'update_in', 'valfilter', 'valmap')
+	'accumulate', 'assoc', 'assoc_in', 'associateKeyValue', 'cons', 'countby', 'dissoc', 'dissociatePile', 'do', 'drop', 'excepts',
+	'filter', 'filterItem', 'filterKey', 'filterValue', 'get', 'get_in', 'groupby', 'interpose', 'isdistinct', 'itemfilter', 'itemmap',
+	'iterate', 'join', 'keyfilter', 'keymap', 'map', 'mapcat', 'mapItem', 'mapKey', 'mapValue', 'nth', 'partial', 'partition',
+	'partition_all', 'partitionby', 'peekn', 'pluck', 'random_sample', 'reduce', 'reduceby', 'remove', 'sliding_window', 'sorted',
+	'tail', 'take', 'take_nth', 'topk', 'unique', 'update_in', 'valfilter', 'valmap')
 
 boxOfIdentifiersUnchanged: tuple[str, ...] = (
 	'apply', 'comp', 'complement', 'compose', 'compose_left', 'concat', 'concatv', 'count', 'curry', 'diff', 'first', 'flip',
@@ -39,7 +40,7 @@ def test_curriedUnchanged(identifier: str) -> None:
 
 # Relation: the declared identifiers are every public callable in the namespace, so a new function must be declared.
 def test_curriedComplete() -> None:
-	assertEqualTo(sorted(humpyToolz.keyfilter(complement(methodcaller('startswith', '_')), humpyToolz.valfilter(callable, vars(humpyToolz.curried))))
+	assertEqualTo(sorted(humpyToolz.filterKey(complement(methodcaller('startswith', '_')), humpyToolz.filterValue(callable, vars(humpyToolz.curried))))
 		, sorted((*boxOfIdentifiersCurried, *boxOfIdentifiersUnchanged, *boxOfIdentifiersExceptions)), 'humpyToolz.curried')
 
 # Reference: upstream toolz's test suite: the wrapped `merge` and `merge_with` curry, including through `factory` alone.
