@@ -3,6 +3,13 @@
 
 Typed Cython utilities for iterators, mappings, and function composition. humpyToolz is in Alpha.
 
+<!-- === DO_NOT_EDIT: path-sync badges === -->
+[![PyPI version](https://img.shields.io/pypi/v/humpyToolz)](https://pypi.org/project/humpyToolz/)
+[![Python requirement](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fhunterhogan%2FhumpyToolz%2Fmain%2Fpyproject.toml&logo=python)](https://github.com/hunterhogan/humpyToolz/blob/main/pyproject.toml)
+[![PyPI development status](https://img.shields.io/pypi/status/humpyToolz)](https://pypi.org/project/humpyToolz/)
+[![PyPI typing classification](https://img.shields.io/pypi/types/humpyToolz)](https://pypi.org/project/humpyToolz/)
+<!-- === OK_EDIT: path-sync badges === -->
+
 humpyToolz is a typed fork of [cytoolz](https://github.com/pytoolz/cytoolz), the compiled version of
 [toolz](https://github.com/pytoolz/toolz). To install it, see [Installation](#installation).
 
