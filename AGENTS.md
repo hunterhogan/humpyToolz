@@ -15,8 +15,6 @@ when you add a lexeme or change what one means.
 
 ## Compiled modules
 
-- The implementation is in `src/humpyToolz/*.pyx`, with Cython declarations in `*.pxd` and type stubs in `*.pyi`.
-  Git ignores the generated `*.c` files and the built `*.so` and `*.pyd` files.
 - A change to a private Cython layout in a `.pxd` file can change other generated C files, such as `recipes.c`.
   Rebuild, and test every compiled module that uses the declaration.
 - `dicttoolz.pxd` cimports the toolz names of the renamed functions, such as `assoc`, as aliases, so that Cython users
@@ -31,11 +29,11 @@ when you add a lexeme or change what one means.
 - `factory/signatureStubs.py` generates `_signatureStubs`. Do not edit the generated modules, and do not write a signature
   by hand in the generator: when a source is wrong, use a more authoritative source (Hunter). Its sources are, in order:
   - for a compiled class, the `__cinit__` in the `*.pyx` source, which Cython's parser reads;
-  - for a name in `lookupArgumentClinic`, the Argument Clinic input in CPython's C source, downloaded from GitHub. Add a
-    name only when typeshed is wrong. Argument Clinic is wrong for `int`: it makes `int(base=2)` valid;
   - for a name in `lookupDocumentation`, the signatures in the reStructuredText source of Python's documentation,
     downloaded from GitHub. Add a name only when typeshed and Argument Clinic are both wrong. `int` is there because
     typeshed requires `base` in the overload that accepts it;
+  - for a name in `lookupArgumentClinic`, the Argument Clinic input in CPython's C source, downloaded from GitHub. Add a
+    name only when typeshed is wrong. Argument Clinic is wrong for `int`: it makes `int(base=2)` valid;
   - for a callable that typeshed defines without a `sys.version_info` branch, the `inspect.signature` of the interpreter
     that runs the generator;
   - for the rest, typeshed. The generator merges overloads that only spell each number of arguments, such as those of `map`.
@@ -97,9 +95,10 @@ CI checks `tests/typeAssertions_*.py` with ty and pyrefly. To add a permanent as
 
 - `pytest` runs the root `tests` directory. The release workflow copies that directory into a temporary
   workspace and runs it against each installed wheel.
-- `tests/test_signatureStubs.py` needs astToolkit from the `development` group and Python 3.14 or later, and skips
-  without them. The `signature-stubs` job in CI runs it. It fails when a `__cinit__` changed, or when a
-  newer `typeshed_client` or Python 3.14 has other signatures: run `python factory/signatureStubs.py`.
+- `tests/test_signatureStubs.py` needs astToolkit from the `development` group, which requires Python 3.14 or later,
+  and skips without it. Its comparison with the generated modules runs only with Python 3.14, which the
+  `signature-stubs` job in CI uses. It fails when a `__cinit__` changed, or when a newer `typeshed_client` or Python 3.14
+  has other signatures: run `python factory/signatureStubs.py`.
 - When you compare a compiled function with `toolz`, probe sliceable inputs and iterators separately: a compiled
   function can take a separate path for sliceable inputs, as `tail` does
-  ([#160](https://github.com/hunterhogan/Z0Z_tools/issues/160)).
+  ([#4](https://github.com/hunterhogan/humpyToolz/issues/4)).

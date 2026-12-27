@@ -1,13 +1,13 @@
 abstract: Typed Cython utilities for iterators, mappings, and function 
   composition.
 authors:
-- given-names: Hunter
-  family-names: Hogan
-  email: HunterHogan@pm.me
+  - given-names: Hunter
+    family-names: Hogan
+    email: HunterHogan@pm.me
 cff-version: 1.2.0
 keywords:
-- cytoolz
-- functional programming
+  - cytoolz
+  - functional programming
 license: CC-BY-NC-4.0
 message: Cite this software with the metadata in this file.
 repository: https://github.com/hunterhogan/humpyToolz.git

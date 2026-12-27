@@ -140,7 +140,6 @@ checks the minimum supported dependency versions. The release workflow builds pl
 tests each installed wheel against the root suite.
 
 Open work and known bugs are tracked in [GitHub issues](https://github.com/hunterhogan/humpyToolz/issues).
-Earlier reports are in [Z0Z_tools issues](https://github.com/hunterhogan/Z0Z_tools/issues).
 
 ## Sources
 
