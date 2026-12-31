@@ -34,14 +34,14 @@ Repository = "https://github.com/hunterhogan/humpyToolz.git"
 
 [dependency-groups]
 development = [
-  "astToolkit>=0.17.1; python_version >= '3.14'",
+  "astToolkit>=0.18.0; python_version >= '3.14'",
   "cython>=3.0.6",
   "pytest-cov>=7.0.0",
   "setuptools>=77.0.1",
   "typeshed_client>=2.15.0",
   { include-group = "testing" },
 ]
-testing = ["hunterMakesPy>=0.12.0", "hypothesis>=6.87.1", "pytest>=9.0", "pytest-xdist>=3.3.1"]
+testing = ["hunterMakesPy>=0.14.0", "hypothesis>=6.87.1", "pytest>=9.2", "pytest-xdist>=3.3.1"]
 
 [build-system]
 requires = ["cython>=3.1.0", "setuptools>=77.0.1"]

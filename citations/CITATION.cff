@@ -12,7 +12,13 @@ license: CC-BY-NC-4.0
 message: Cite this software with the metadata in this file.
 repository: https://github.com/hunterhogan/humpyToolz.git
 repository-artifact: https://pypi.org/project/humpytoolz/0.2.0/
-repository-code: https://github.com/hunterhogan/humpyToolz
+repository-code: https://github.com/hunterhogan/humpyToolz/releases/tag/0.2.0
 title: humpyToolz
 url: https://github.com/hunterhogan/humpyToolz
 version: 0.2.0
+commit: 92f591d2a477f29a6313cc431c3a09fb6652070c
+date-released: '2026-12-31'
+identifiers:
+  - type: url
+    value: https://github.com/hunterhogan/humpyToolz/releases/tag/0.2.0
+    description: The URL for humpyToolz 0.2.0.

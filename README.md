@@ -134,10 +134,12 @@ python factory/signatureStubs.py
 The docstrings are the reference documentation. Rebuild the extensions after you change a docstring in a
 `*.pyx` file, because `pytest` runs the examples from the compiled modules.
 
-Pull requests run pytest on Ubuntu for each supported Python version. They also check that `_signatureStubs`
-is current, and check `tests/typeAssertions_*.py` with ty and pyrefly. The Dependency Tests workflow
-checks the minimum supported dependency versions. The release workflow builds platform wheels and
-tests each installed wheel against the root suite.
+Pushes and pull requests run pytest on Linux, Windows, and macOS for each supported Python version. They also check
+that a built wheel is complete, that `_signatureStubs` is current, and `tests/typeAssertions_*.py` with ty and pyrefly.
+The Dependency Tests workflow checks the minimum supported dependency versions.
+
+When these tests pass on `main`, a new version in `pyproject.toml` starts a GitHub release and a PyPI release. The PyPI
+release workflow builds platform wheels and tests each installed wheel against the root suite.
 
 Open work and known bugs are tracked in [GitHub issues](https://github.com/hunterhogan/humpyToolz/issues).
 
