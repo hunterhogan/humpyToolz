@@ -3,18 +3,25 @@
 name: Make PyPI Release
 
 on:
-  push:
+  workflow_run:
+    workflows: ["Python Tests"]
+    types: [completed]
     branches: [main]
+  workflow_dispatch:
+  release:
+    types: [published, released]
 
 permissions:
   contents: read
 
+# Two runs at the same time can both find that PyPI lacks the version, and then the second upload fails.
 concurrency:
-  group: pypi-release-${{ github.ref }}
+  group: pypi-release
   cancel-in-progress: false
 
 jobs:
   check-version:
+    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' || github.event_name == 'release' }}
     runs-on: ubuntu-latest
     outputs:
       should_publish: ${{ steps.check.outputs.should_publish }}
