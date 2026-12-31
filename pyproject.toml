@@ -24,7 +24,7 @@ classifiers = [
   "Topic :: Utilities",
   "Typing :: Typed",
 ]
-dependencies = ["more-itertools>=11.0", "optype>=0.19", "typing_extensions>=4.10.0"]
+dependencies = ["more-itertools>=11.0", "optype>=0.19", "typing_extensions>=4.16.0"]
 
 [project.urls]
 Donate = "https://www.patreon.com/integrated"
